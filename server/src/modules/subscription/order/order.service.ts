@@ -5,7 +5,7 @@
  * 描述: 订阅订单服务：状态机核心（markPaid 幂等 / 金额核对 / 惰性与兜底关单，设计 §3.2）与线下备案（§3.3）、
  * 在线下单与轮询顺带查单、关单前查单防护（在线支付渠道接入附录 §5 / §6）
  */
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { randomBytes } from 'node:crypto'
 import { DataSource, In, LessThan, type FindOptionsWhere, type Repository } from 'typeorm'
@@ -15,6 +15,7 @@ import { businessError } from '../../../common/exceptions/business-error'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { AppEntity } from '../../appcenter/entities/app.entity'
 import type { AuthMember } from '../../member/auth/current-member.decorator'
+import { NovaNewApiService } from '../../member/auth/nova-new-api.service'
 import { MemberEntity } from '../../member/entities/member.entity'
 import { MemberErrorCode } from '../../member/error-codes'
 import { AppScopeService } from '../../system/app-scope/app-scope.service'
@@ -64,6 +65,7 @@ export class OrderService {
     private readonly providerRegistry: PaymentProviderRegistry,
     private readonly queryThrottle: PayQueryThrottleService,
     private readonly appScopeService: AppScopeService,
+    @Optional() private readonly novaNewApi?: NovaNewApiService,
   ) {}
 
   /** 订单分页列表（先惰性关单再查询，渠道 / 状态 / 应用 / 会员 / 订单号筛选；按订阅域数据范围收窄） */
@@ -120,6 +122,10 @@ export class OrderService {
         code: MemberErrorCode.MEMBER_NOT_EXISTS,
       })
     }
+    if (this.novaNewApi) {
+      const app = await this.appRepository.findOne({ where: { id: plan.appId } })
+      if (app) this.novaNewApi.validatePurchase(app.appKey, plan.id)
+    }
     // S5 主拦截：周期类不可续到永久实例（此处拦截于收款前；回调侧兜底见 renewInTx）
     await this.assertNotPeriodToPermanent(member.id, plan)
 
@@ -141,8 +147,10 @@ export class OrderService {
       entity.offlineNote = dto.offlineNote ?? null
       await manager.getRepository(OrderEntity).insert(entity)
       await this.renewService.renewInTx(manager, entity, now)
+      await this.novaNewApi?.recordCredit(manager, entity)
       return entity
     })
+    void this.novaNewApi?.preparePaidOrder(order.appId, order.memberId)
     const memberMap = await this.loadMemberMap([order.memberId])
     const appMap = await this.loadAppMap([order.appId])
     return this.toVo(order, memberMap, appMap)
@@ -174,6 +182,7 @@ export class OrderService {
         code: SubscriptionErrorCode.PLAN_APP_MISMATCH,
       })
     }
+    this.novaNewApi?.validatePurchase(app.appKey, plan.id)
     // S5 主拦截：周期类不可续到永久实例（此处拦截于下单前；回调侧兜底见 renewInTx）
     await this.assertNotPeriodToPermanent(member.id, plan)
 
@@ -314,15 +323,25 @@ export class OrderService {
     }
 
     const now = new Date()
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(OrderEntity).update(
-        { id: order.id },
+    const result = await this.dataSource.transaction<MarkPaidResult>(async (manager) => {
+      const orders = manager.getRepository(OrderEntity)
+      const update = await orders.update(
+        { id: order.id, status: ORDER_STATUS.PENDING },
         { status: ORDER_STATUS.PAID, paidAt: now, transactionId: transactionId ?? order.transactionId },
       )
+      if (update.affected === 0) {
+        const current = await orders.findOneBy({ id: order.id })
+        if (current?.status === ORDER_STATUS.PAID) return 'duplicate'
+        this.logger.warn(`订单 ${order.orderNo} 在受理支付时已关闭，需人工对账`)
+        return 'closed_stale'
+      }
       // S5 兜底：conflict 时订单已记 paid（资金事实优先），订阅保持永久，renewInTx 内已留 error 日志
       await this.renewService.renewInTx(manager, order, now)
+      await this.novaNewApi?.recordCredit(manager, order)
+      return 'applied'
     })
-    return 'applied'
+    if (result === 'applied') void this.novaNewApi?.preparePaidOrder(order.appId, order.memberId)
+    return result
   }
 
   /**

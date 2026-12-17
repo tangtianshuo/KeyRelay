@@ -7,8 +7,8 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
-import { CreatePlanDto, PlanPageDto, UpdatePlanDto } from './dto/plan.dto'
-import type { PlanVo } from './dto/plan.dto'
+import { CreatePlanDto, PlanPageDto, UpdatePlanContentDto, UpdatePlanDto } from './dto/plan.dto'
+import type { PlanContentVo, PlanVo } from './dto/plan.dto'
 import { PlanService } from './plan.service'
 import { CurrentUser } from '../../../common/decorators/current-user.decorator'
 import type { AuthUser } from '../../../common/decorators/current-user.decorator'
@@ -47,6 +47,35 @@ export class PlanController {
     @CurrentUser() user: AuthUser,
   ): Promise<void> {
     await this.planService.update(id, dto, user.id)
+  }
+
+  @RequirePermissions(SUBSCRIPTION_PERMISSION_CODES.PLAN_UPDATE)
+  @Get(':id/content')
+  async getContent(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<PlanContentVo> {
+    return this.planService.getContent(id, user.id)
+  }
+
+  @RequirePermissions(SUBSCRIPTION_PERMISSION_CODES.PLAN_UPDATE)
+  @Get(':id/content/models')
+  async listContentModels(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<string[]> {
+    return this.planService.listContentModels(id, user.id)
+  }
+
+  @RequirePermissions(SUBSCRIPTION_PERMISSION_CODES.PLAN_UPDATE)
+  @Get(':id/content/groups')
+  async listContentGroups(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.planService.listContentGroups(id, user.id)
+  }
+
+  @OperateLog('订阅计划管理', '修改订阅内容')
+  @RequirePermissions(SUBSCRIPTION_PERMISSION_CODES.PLAN_UPDATE)
+  @Put(':id/content')
+  async updateContent(
+    @Param('id') id: string,
+    @Body() dto: UpdatePlanContentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.planService.updateContent(id, dto, user.id)
   }
 
   @ApiOperation({ summary: '删除计划（软删，存量订阅不受影响）' })

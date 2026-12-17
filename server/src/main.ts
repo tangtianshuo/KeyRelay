@@ -10,13 +10,15 @@ import 'reflect-metadata'
 import { Logger, ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 
 import { AppModule } from './app.module'
 
 async function bootstrap() {
   // rawBody: true 缓存原始请求体字节（req.rawBody），是签名校验「签的 = 发的」的前提（见 docs/指南/请求签名验证设计.md）
-  const app = await NestFactory.create(AppModule, { rawBody: true })
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true })
+  app.useBodyParser('json', { limit: '25mb' })
   const configService = app.get(ConfigService)
 
   // 全局路由前缀：所有接口统一挂在 /api 下

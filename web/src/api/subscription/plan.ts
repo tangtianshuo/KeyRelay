@@ -25,6 +25,7 @@ export interface PlanVO {
   id: string
   appId: string
   appName: string
+  supportsAiContent: boolean
   name: string
   periodType: string
   durationMonths: number | null
@@ -83,4 +84,41 @@ export async function updatePlan(id: string, payload: PlanUpdateData): Promise<v
 /** 删除计划（软删，存量订阅不受影响） */
 export async function deletePlan(id: string): Promise<void> {
   await http.delete<null>(`/subscription/plan/${id}`)
+}
+
+export interface PlanContent {
+  imageGroup: string | null
+  llmGroup: string | null
+  image?: string | null
+  agent?: string | null
+}
+
+export interface PlanContentVO extends PlanContent {
+  image: string | null
+  agent: string | null
+  configured: boolean
+}
+
+export interface PlanModelGroup {
+  name: string
+  models: string[]
+}
+
+export async function getPlanContent(id: string): Promise<PlanContentVO> {
+  const { data } = await http.get<PlanContentVO>(`/subscription/plan/${id}/content`)
+  return data
+}
+
+export async function getPlanContentModels(id: string): Promise<string[]> {
+  const { data } = await http.get<string[]>(`/subscription/plan/${id}/content/models`)
+  return data
+}
+
+export async function getPlanContentGroups(id: string): Promise<PlanModelGroup[]> {
+  const { data } = await http.get<PlanModelGroup[]>(`/subscription/plan/${id}/content/groups`)
+  return data
+}
+
+export async function updatePlanContent(id: string, payload: PlanContent): Promise<void> {
+  await http.put<null>(`/subscription/plan/${id}/content`, payload)
 }

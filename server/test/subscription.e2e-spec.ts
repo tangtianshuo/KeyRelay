@@ -86,6 +86,8 @@ function matches(row: unknown, where: Record<string, unknown> | undefined): bool
   return Object.entries(where).every(([key, value]) => {
     if (value !== null && typeof value === 'object' && 'type' in (value as Record<string, unknown>)) {
       const operator = value as { type: string, value?: unknown }
+      if (operator.type === 'isNull')
+        return record[key] == null
       if (operator.type === 'not')
         return record[key] !== operator.value
       if (operator.type === 'in')

@@ -78,6 +78,15 @@
           {{ row.remark ?? '-' }}
         </template>
         <template #action="{ row }">
+          <el-button
+            v-if="row.supportsAiContent"
+            v-hasPermi="'subscription:plan:update'"
+            link
+            type="primary"
+            @click="contentDialogRef?.open(row)"
+          >
+            订阅内容
+          </el-button>
           <el-button v-hasPermi="'subscription:plan:update'" link type="primary" @click="openSave(row)">
             编辑
           </el-button>
@@ -117,6 +126,7 @@
       />
     </el-card>
 
+    <PlanContentDialog ref="contentDialogRef" />
     <PlanSaveDialog ref="saveDialogRef" :app-options="appOptions" @saved="loadTable" />
   </div>
 </template>
@@ -131,6 +141,7 @@ import { deletePlan, getPlanPage, periodTypeText, updatePlan } from '@/api/subsc
 import ApphubTable from '@/components/ApphubTable/index.vue'
 import type { ApphubTableColumn } from '@/components/ApphubTable/types'
 import { dateTimeFormatter, formatCentAmount } from '@/utils/format'
+import PlanContentDialog from '@/views/subscription/plan/components/PlanContentDialog.vue'
 import PlanSaveDialog from '@/views/subscription/plan/components/PlanSaveDialog.vue'
 
 // 与路由 name 对齐（keep-alive 缓存键契约）
@@ -146,7 +157,7 @@ const columns: ApphubTableColumn[] = [
   { field: 'sort', title: '排序', width: 80 },
   { field: 'remark', title: '备注', minWidth: 160, slot: 'remark' },
   { field: 'createTime', title: '创建时间', minWidth: 170, formatter: dateTimeFormatter },
-  { field: 'action', title: '操作', width: 190, fixed: 'right', slot: 'action' },
+  { field: 'action', title: '操作', width: 230, fixed: 'right', slot: 'action' },
 ]
 
 const loading = ref(false)
@@ -163,6 +174,7 @@ const queryParam = reactive({
   status: undefined as string | undefined,
 })
 
+const contentDialogRef = ref<InstanceType<typeof PlanContentDialog>>()
 const saveDialogRef = ref<InstanceType<typeof PlanSaveDialog>>()
 
 onMounted(() => {

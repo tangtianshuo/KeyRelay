@@ -65,6 +65,11 @@ const makeService = (fixtures: {
   app?: { appKey: string } | null
   provider?: Partial<PaymentProvider>
   channelRegistered?: boolean
+  nova?: {
+    validatePurchase: ReturnType<typeof jest.fn>
+    recordCredit: ReturnType<typeof jest.fn>
+    preparePaidOrder: ReturnType<typeof jest.fn>
+  }
 }) => {
   const provider = makeProvider(fixtures.provider)
   const providerRegistry = {
@@ -76,6 +81,7 @@ const makeService = (fixtures: {
   const insert = jest.fn((entity: OrderEntity) => void entity)
   const orderRepo = {
     findOne: jest.fn(() => Promise.resolve(fixtures.order ?? null)),
+    findOneBy: jest.fn<(where: Record<string, unknown>) => Promise<OrderEntity | null>>(),
     find: jest.fn(() => Promise.resolve(fixtures.orders ?? [])),
     findAndCount: jest.fn(() => Promise.resolve([[], 0] as [OrderEntity[], number])),
     // 在线下单直接 insert（非事务路径）；参数签名供关单用例解构断言（void 消费规避 no-unused-vars）
@@ -131,6 +137,7 @@ const makeService = (fixtures: {
     providerRegistry,
     queryThrottle as unknown as PayQueryThrottleService,
     appScopeService as never,
+    fixtures.nova as never,
   )
   return {
     service,
@@ -213,6 +220,21 @@ describe('线下收款备案（createOfflineOrder）', () => {
     expect(order.planName).toBe('专业版 · 年付')
     expect(order.amount).toBe(88000)
     expect(order.channel).toBe('offline')
+  })
+
+  it('NOVA 线下收款在事务内登记充值，提交后准备钱包', async () => {
+    const nova = { validatePurchase: jest.fn(), recordCredit: jest.fn(), preparePaidOrder: jest.fn() }
+    const { service, insert, renewInTx } = makeService({
+      plan: makePlan(),
+      member: { id: 'm1' },
+      app: { appKey: 'nova' },
+      nova,
+    })
+    await service.createOfflineOrder({ memberId: 'm1', planId: 'p1', amount: 88000 }, USER_ID)
+    expect(nova.validatePurchase).toHaveBeenCalledWith('nova', 'p1')
+    expect(nova.recordCredit).toHaveBeenCalledWith(renewInTx.mock.calls[0][0], insert.mock.calls[0][0])
+    expect(nova.preparePaidOrder).toHaveBeenCalledWith('a1', 'm1')
+    expect(nova.recordCredit.mock.invocationCallOrder[0]).toBeLessThan(nova.preparePaidOrder.mock.invocationCallOrder[0])
   })
 })
 
@@ -387,10 +409,18 @@ describe('markPaid 状态机（回调 / 兜底查单共用幂等入口）', () =
     const { service, orderRepo, renewInTx } = makeService({ order: makeOrder() })
     await expect(service.markPaid('AH261017100000ABC123', 'TX9', 99000)).resolves.toBe('applied')
     expect(orderRepo.update).toHaveBeenCalledWith(
-      { id: 'o1' },
+      { id: 'o1', status: 'pending' },
       expect.objectContaining({ status: 'paid', transactionId: 'TX9' }),
     )
     expect(renewInTx).toHaveBeenCalledTimes(1)
+  })
+
+  it('并发支付通知由先完成状态变更的一次顺延订阅', async () => {
+    const { service, orderRepo, renewInTx } = makeService({ order: makeOrder() })
+    orderRepo.update.mockResolvedValueOnce({ affected: 0, raw: [], generatedMaps: [] })
+    orderRepo.findOneBy.mockResolvedValueOnce(makeOrder({ status: 'paid' }))
+    await expect(service.markPaid('AH261017100000ABC123', 'TX9', 99000)).resolves.toBe('duplicate')
+    expect(renewInTx).not.toHaveBeenCalled()
   })
 
   it('超时未关的 pending 单收到回调应照常受理（回调即支付证据，惰性关单只在查询路径）', async () => {
@@ -433,7 +463,7 @@ describe('关单防护（closeOrder / closeExpiredPending，附录 §6 / PY4）'
     })
     await expect(service.closeOrder('o1', USER_ID)).rejects.toMatchObject({ code: 500200002 })
     expect(orderRepo.update).toHaveBeenCalledWith(
-      { id: 'o1' },
+      { id: 'o1', status: 'pending' },
       expect.objectContaining({ status: 'paid', transactionId: 'WX-TX-2' }),
     )
     expect(renewInTx).toHaveBeenCalledTimes(1)
@@ -487,7 +517,7 @@ describe('关单防护（closeOrder / closeExpiredPending，附录 §6 / PY4）'
     const closed = await service.closeExpiredPending()
     expect(closed).toBe(0)
     expect(orderRepo.update).toHaveBeenCalledWith(
-      { id: 'o1' },
+      { id: 'o1', status: 'pending' },
       expect.objectContaining({ status: 'paid', transactionId: 'ALI-TX-3' }),
     )
     expect(renewInTx).toHaveBeenCalledTimes(1)

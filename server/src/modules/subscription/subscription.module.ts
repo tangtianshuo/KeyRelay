@@ -40,6 +40,7 @@ import { SubscriptionRenewService } from './sub/subscription-renew.service'
 import { SubscriptionController } from './sub/subscription.controller'
 import { SubscriptionService } from './sub/subscription.service'
 import { AppEntity } from '../appcenter/entities/app.entity'
+import { NovaNewApiModule } from '../member/auth/nova-new-api.module'
 import { MemberEntity } from '../member/entities/member.entity'
 import { MemberModule } from '../member/member.module'
 import { PermissionRegistry } from '../system/permissions'
@@ -52,6 +53,7 @@ const isProductionEnv = process.env.NODE_ENV === 'production'
 
 @Module({
   imports: [
+    NovaNewApiModule,
     // MemberEntity / AppEntity 供订单备案主体校验与 introspect 应用解析（跨域只读，与 member 引 appcenter 实体同构）；
     // MemberModule 提供 MemberAuthGuard（开放下单 / 轮询用户态鉴权）——与 member→subscription（introspect）构成
     // 领域互依，双向 forwardRef 解环
@@ -114,7 +116,7 @@ const isProductionEnv = process.env.NODE_ENV === 'production'
       },
     },
   ],
-  exports: [SubscriptionService],
+  exports: [SubscriptionService, PlanService, OrderService],
 })
 export class SubscriptionModule implements OnModuleInit {
   private readonly logger = new Logger(SubscriptionModule.name)

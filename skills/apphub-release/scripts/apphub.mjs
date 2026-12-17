@@ -459,6 +459,58 @@ function describeOssError(buffer) {
   return code ? `${code}: ${message ?? ''}` : text.slice(0, 200) || '（空响应体）'
 }
 
+function presignedPutObject(uploadUrl, filePath, fileSize, maxRetries = 3) {
+  const attemptUpload = () => new Promise((resolve, reject) => {
+    const target = new URL(uploadUrl)
+    const transport = target.protocol === 'https:' ? https : http
+    const request = transport.request(
+      target,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Length': fileSize,
+        },
+        timeout: 10 * 60 * 1000,
+      },
+      (response) => {
+        const chunks = []
+        response.on('data', chunk => chunks.push(chunk))
+        response.on('end', () => {
+          if (response.statusCode >= 200 && response.statusCode < 300)
+            resolve()
+          else
+            reject(new CliError(`R2 预签名上传失败（HTTP ${response.statusCode}）：${describeOssError(Buffer.concat(chunks))}`))
+        })
+      },
+    )
+    request.on('timeout', () => {
+      request.destroy(new Error('R2 上传连接超时'))
+    })
+    request.on('error', error => reject(new CliError(`R2 预签名上传请求失败：${error.message}`)))
+    const stream = createReadStream(filePath)
+    stream.on('error', error => request.destroy(error))
+    stream.pipe(request)
+  })
+
+  return (async () => {
+    let lastError
+    for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+      try {
+        await attemptUpload()
+        return
+      }
+      catch (error) {
+        lastError = error
+        if (attempt < maxRetries) {
+          console.log(`  R2 上传第 ${attempt} 次失败（${error.message}），3 秒后重试…`)
+          await new Promise(r => setTimeout(r, 3000))
+        }
+      }
+    }
+    throw lastError
+  })()
+}
+
 /**
  * STS 凭证直传单文件到 OSS 私有桶（与平台前端 ali-oss client.put 同语义）
  * 签名串：PUT\n<Content-MD5 空>\n<Content-Type 空>\nDate\nx-oss-security-token 头\n/{bucket}/{objectKey}
@@ -603,14 +655,32 @@ async function cmdUpload(client, config, args) {
 
   // 安装包与 blockmap 各自独立选择单次 PUT / multipart；任一失败即终止，绝不进入包登记
   const targetLabel = `${platform}${arch ? `-${arch}` : ''}`
-  const transferObjects = [{ role: '安装包', objectKey: credential.objectKey, filePath: file, size: stat.size }]
-  if (blockmap)
-    transferObjects.push({ role: 'blockmap', objectKey: credential.blockmapObjectKey, filePath: blockmap, size: blockmapFileSize })
+  const transferObjects = [{
+    role: '安装包',
+    objectKey: credential.objectKey,
+    uploadUrl: credential.uploadUrl || '',
+    filePath: file,
+    size: stat.size,
+  }]
+  if (blockmap) {
+    transferObjects.push({
+      role: 'blockmap',
+      objectKey: credential.blockmapObjectKey,
+      uploadUrl: credential.blockmapUploadUrl || '',
+      filePath: blockmap,
+      size: blockmapFileSize,
+    })
+  }
 
   for (const item of transferObjects) {
     const label = `${targetLabel} ${item.role}`
     try {
-      if (shouldUseMultipart(transferOptions, item.size)) {
+      if (item.uploadUrl) {
+        console.log(`  [${label}] ${path.basename(item.filePath)} ${item.size} 字节 → R2 预签名流式 PUT`)
+        await presignedPutObject(item.uploadUrl, item.filePath, item.size)
+        ok(`${item.role}已直传（R2）：${item.objectKey}（${item.size} 字节）`)
+      }
+      else if (shouldUseMultipart(transferOptions, item.size)) {
         await multipartUpload({
           credential,
           objectKey: item.objectKey,

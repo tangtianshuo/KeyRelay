@@ -8,26 +8,33 @@
 /** 存储服务注入 token（appcenter 模块内消费） */
 export const STORAGE_SERVICE = 'appcenter:storage-service'
 
-/** STS 直传凭证出参（浏览器 ali-oss / 发版 skill 直传私有桶用，policy 收敛为精确键 PutObject + AbortMultipartUpload） */
+/** STS / Presigned 直传凭证出参（阿里云 OSS STS 或 Cloudflare R2 Presigned PUT 共用） */
 export interface UploadCredentialVo {
+  provider?: 'oss' | 'r2'
   region: string
   bucket: string
   /** 安装包对象键（前端不自由拼键，后端生成下发） */
   objectKey: string
   /** blockmap 对象键（electron-updater 差量更新用，与安装包同目录） */
   blockmapObjectKey: string
+  /** Cloudflare R2 / S3 预签名 PUT 直传地址（存在时前端优先直传 PUT） */
+  uploadUrl?: string
+  /** blockmap 预签名 PUT 直传地址 */
+  blockmapUploadUrl?: string
   accessKeyId: string
   accessKeySecret: string
   securityToken: string
-  /** 凭证过期时刻（ISO 字符串，时效 1h；大文件分片续传中过期由前端 STS provider 自动刷新重取） */
+  /** 凭证过期时刻（ISO 字符串，时效 1h） */
   expiration: string
 }
 
-/** 图标直传凭证出参（单对象键，policy 收敛为仅 PutObject 该键，见应用图标上传设计 §5.1） */
+/** 图标直传凭证出参（单对象键，兼容 OSS STS 与 R2 Presigned PUT） */
 export interface IconUploadCredentialVo {
+  provider?: 'oss' | 'r2'
   region: string
   bucket: string
   objectKey: string
+  uploadUrl?: string
   accessKeyId: string
   accessKeySecret: string
   securityToken: string

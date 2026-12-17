@@ -30,6 +30,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module'
 import { AppcenterModule } from './modules/appcenter/appcenter.module'
 import { DashboardModule } from './modules/dashboard/dashboard.module'
 import { DemoModule } from './modules/demo/demo.module'
+import { MarketplaceModule } from './modules/marketplace/marketplace.module'
 import { MemberModule } from './modules/member/member.module'
 import { SubscriptionModule } from './modules/subscription/subscription.module'
 import { JwtAuthGuard } from './modules/system/guards/jwt-auth.guard'
@@ -94,6 +95,8 @@ import { SystemModule } from './modules/system/system.module'
     MemberModule,
     // 订阅与支付：计划 / 订单状态机（M3 线下备案，在线渠道 M5）/ 订阅实例顺延与 introspect 真值
     SubscriptionModule,
+    // 内容商城：提示词商城与纯流程画布商城（后台管理 + NOVA 终端开放拉取）
+    MarketplaceModule,
     // 开发示例：示例商品单表 CRUD（业务模块样板，接入权限注册表的多模块聚合）
     DemoModule,
   ],

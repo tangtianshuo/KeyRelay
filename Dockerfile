@@ -13,7 +13,7 @@ COPY server/package.json server/package.json
 COPY web/package.json web/package.json
 COPY e2e/package.json e2e/package.json
 
-RUN pnpm install --frozen-lockfile --filter server --filter web
+RUN npm pkg delete scripts.prepare && pnpm install --frozen-lockfile --filter server --filter web
 
 # 拷贝源码并构建
 COPY . .
@@ -39,14 +39,32 @@ COPY server/package.json server/package.json
 COPY web/package.json web/package.json
 COPY e2e/package.json e2e/package.json
 
-RUN pnpm install --frozen-lockfile --prod --filter server
+RUN npm pkg delete scripts.prepare && pnpm install --frozen-lockfile --prod --filter server
 
-# ---------- 运行时镜像：node + nginx 单镜像 ----------
+# ---------- LibreDWG 构建阶段：为 NOVA 桌面端提供服务端 DWG↔DXF 转换 ----------
+FROM alpine:3.21 AS libredwg-build
+ARG LIBREDWG_VERSION=0.13.3
+RUN sed -i 's#https://dl-cdn.alpinelinux.org/alpine#https://mirrors.aliyun.com/alpine#g' /etc/apk/repositories \
+    && apk add --no-cache build-base curl pcre2-dev xz
+RUN curl -fsSL "https://github.com/LibreDWG/libredwg/releases/download/${LIBREDWG_VERSION}/libredwg-${LIBREDWG_VERSION}.tar.xz" -o /tmp/libredwg.tar.xz \
+    && mkdir -p /tmp/libredwg && tar -xf /tmp/libredwg.tar.xz -C /tmp/libredwg --strip-components=1 \
+    && cd /tmp/libredwg \
+    && CFLAGS="-O2 -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types" ./configure --prefix=/opt/libredwg --disable-bindings --disable-python --disable-docs --disable-werror --enable-write --disable-shared --enable-static \
+    && make -j"$(nproc)" -C src && make -j"$(nproc)" -C programs dwg2dxf dwgwrite dwgread \
+    && mkdir -p /opt/libredwg/bin /opt/libredwg/licenses \
+    && cp programs/dwg2dxf programs/dwgwrite programs/dwgread /opt/libredwg/bin/ \
+    && cp COPYING /opt/libredwg/licenses/libredwg.GPL-3.0.COPYING \
+    && rm -rf /tmp/libredwg /tmp/libredwg.tar.xz
+
+# ---------- 运行时镜像：node + nginx + LibreDWG 单镜像 ----------
 FROM node:22-alpine
 
 # apk 换阿里云镜像源（dl-cdn 在国内网络环境可达性差）
 RUN sed -i 's#https://dl-cdn.alpinelinux.org/alpine#https://mirrors.aliyun.com/alpine#g' /etc/apk/repositories \
-  && apk add --no-cache nginx
+    && apk add --no-cache nginx pcre2
+
+COPY --from=libredwg-build /opt/libredwg/bin/ /usr/local/bin/
+COPY --from=libredwg-build /opt/libredwg/licenses/ /usr/local/share/licenses/libredwg/
 
 # pnpm workspace 依赖布局：server/node_modules 符号链接指向根 node_modules/.pnpm，须整体拷贝
 COPY --from=prod-deps /app /app

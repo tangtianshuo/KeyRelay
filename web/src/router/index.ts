@@ -14,6 +14,7 @@ import { analyticsRoutes } from './modules/analytics'
 import { appcenterRoutes } from './modules/appcenter'
 import { demoRoutes } from './modules/demo'
 import { homeRoutes } from './modules/home'
+import { marketplaceRoutes } from './modules/marketplace'
 import { memberRoutes } from './modules/member'
 import { profileRoutes } from './modules/profile'
 import { subscriptionRoutes } from './modules/subscription'
@@ -47,6 +48,7 @@ export const layoutChildren: RouteRecordRaw[] = [
   ...analyticsRoutes,
   ...memberRoutes,
   ...subscriptionRoutes,
+  ...marketplaceRoutes,
   ...systemRoutes,
   ...demoRoutes,
   ...profileRoutes,

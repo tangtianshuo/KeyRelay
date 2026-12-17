@@ -91,7 +91,11 @@ export class MemberAuthGuard implements CanActivate {
       })
     }
 
-    request[REQUEST_MEMBER_KEY] = { id: member.id, appKey: payload.appKey } satisfies AuthMember
+    request[REQUEST_MEMBER_KEY] = {
+      id: member.id,
+      appKey: payload.appKey,
+      ...(payload.refreshTokenHash ? { refreshTokenHash: payload.refreshTokenHash } : {}),
+    } satisfies AuthMember
     return true
   }
 }

@@ -21,6 +21,7 @@ export const MEMBER_JWT = Symbol('MEMBER_JWT')
 export interface MemberAccessPayload {
   sub: string
   appKey: string
+  refreshTokenHash?: string
 }
 
 /** 令牌对出参（注册 / 登录 / 刷新接口响应体） */
@@ -41,8 +42,8 @@ export class MemberTokenService {
   ) {}
 
   /** 签发 access token：声明只放身份标识与绑定应用（角色权限概念在 member 域不存在） */
-  async signAccessToken(memberId: string, appKey: string): Promise<string> {
-    return this.jwtService.signAsync({ sub: memberId, appKey })
+  async signAccessToken(memberId: string, appKey: string, refreshTokenHash?: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: memberId, appKey, refreshTokenHash })
   }
 
   /** 验签 access token：验签失败 / 过期 / 声明缺失抛错，由 Guard 按 004003005 语义统一处理 */
@@ -81,7 +82,7 @@ export class MemberTokenService {
     entity.createdIp = ip
     entity.createdAt = new Date()
     await this.refreshTokenRepository.insert(entity)
-    const accessToken = await this.signAccessToken(memberId, appKey)
+    const accessToken = await this.signAccessToken(memberId, appKey, hash)
     return { accessToken, refreshToken: token, expiresIn: this.accessTtlSeconds }
   }
 

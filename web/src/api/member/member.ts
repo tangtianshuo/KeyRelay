@@ -53,6 +53,20 @@ export async function getMember(id: string): Promise<MemberDetailVO> {
   return data!
 }
 
+export interface MemberAiWalletVO {
+  status: 'ready' | 'missing' | 'disabled' | 'unavailable'
+  balance: number | null
+  used: number | null
+  credited: number
+  pending: number
+  reconciliation: number
+}
+
+export async function getMemberAiWallet(id: string): Promise<MemberAiWalletVO | null> {
+  const { data } = await http.get<MemberAiWalletVO | null>(`/member/${id}/ai-wallet`)
+  return data ?? null
+}
+
 /** 禁用会员：全部令牌即时吊销（需重新登录） */
 export async function disableMember(id: string): Promise<void> {
   await http.put<null>(`/member/${id}/disable`)

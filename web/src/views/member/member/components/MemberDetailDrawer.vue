@@ -30,6 +30,35 @@
         </el-descriptions-item>
       </el-descriptions>
 
+      <section v-if="wallet || walletLoading || walletError" aria-labelledby="member-ai-wallet" :aria-busy="walletLoading">
+        <div class="wallet-header">
+          <h3 id="member-ai-wallet">
+            NOVA AI 钱包
+          </h3>
+          <el-button link type="primary" :loading="walletLoading" @click="loadWallet">
+            刷新
+          </el-button>
+        </div>
+        <p v-if="walletLoading" role="status">
+          正在读取钱包信息…
+        </p>
+        <el-alert v-else-if="walletError" title="读取 AI 钱包失败，请刷新重试" type="error" :closable="false" />
+        <el-descriptions v-else-if="wallet" :column="2" border size="small">
+          <el-descriptions-item label="余额">
+            {{ formatCredits(wallet.balance) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="累计消耗">
+            {{ formatCredits(wallet.used) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="钱包状态">
+            {{ walletStateLabels[wallet.status] }}
+          </el-descriptions-item>
+          <el-descriptions-item label="充值同步">
+            已到账 {{ wallet.credited }} 笔 · 待同步 {{ wallet.pending }} 笔 · 待对账 {{ wallet.reconciliation }} 笔
+          </el-descriptions-item>
+        </el-descriptions>
+      </section>
+
       <div class="credential-toolbar">
         <el-button
           v-hasPermi="'member:credential:reset-password'"
@@ -73,10 +102,11 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, ref } from 'vue'
 
-import type { CredentialVO, MemberDetailVO, MemberVO } from '@/api/member/member'
-import { getMember, resetMemberPassword, unbindCredential } from '@/api/member/member'
+import type { CredentialVO, MemberAiWalletVO, MemberDetailVO, MemberVO } from '@/api/member/member'
+import { getMember, getMemberAiWallet, resetMemberPassword, unbindCredential } from '@/api/member/member'
 import ApphubTable from '@/components/ApphubTable/index.vue'
 import type { ApphubTableColumn } from '@/components/ApphubTable/types'
+import { useAuthStore } from '@/stores/auth'
 import { dateTimeFormatter } from '@/utils/format'
 import ResetPasswordDialog from '@/views/member/member/components/ResetPasswordDialog.vue'
 
@@ -99,6 +129,25 @@ const columns: ApphubTableColumn[] = [
   { field: 'action', title: '操作', width: 80, fixed: 'right', slot: 'action' },
 ]
 
+const walletStateLabels: Record<MemberAiWalletVO['status'], string> = {
+  ready: '可查询',
+  missing: '尚未建立',
+  disabled: '已停用',
+  unavailable: '暂时无法查询',
+}
+const creditFormatter = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+
+function formatCredits(value: number | null): string {
+  return value === null ? '—' : `${creditFormatter.format(value)} 积分`
+}
+
+const auth = useAuthStore()
+const memberId = ref<string>()
+const wallet = ref<MemberAiWalletVO | null>(null)
+const walletLoading = ref(false)
+const walletError = ref(false)
+let walletRequest = 0
+
 const visible = ref(false)
 const loading = ref(false)
 const detail = ref<MemberDetailVO | null>(null)
@@ -109,17 +158,41 @@ const drawerTitle = computed(() => (detail.value ? `会员详情 - ${detail.valu
 
 /** 打开抽屉：加载会员详情（含凭证清单，标识已脱敏） */
 function open(member: MemberVO): void {
+  memberId.value = member.id
+  detail.value = null
+  wallet.value = null
+  walletError.value = false
   visible.value = true
-  loadDetail(member)
+  void loadDetail(member)
+  void loadWallet()
 }
 
 async function loadDetail(member: MemberVO): Promise<void> {
   loading.value = true
   try {
-    detail.value = await getMember(member.id)
+    const result = await getMember(member.id)
+    if (memberId.value === member.id) detail.value = result
   }
   finally {
-    loading.value = false
+    if (memberId.value === member.id) loading.value = false
+  }
+}
+
+async function loadWallet(): Promise<void> {
+  const id = memberId.value
+  if (!id || !auth.hasPermission('subscription:sub:query')) return
+  const request = ++walletRequest
+  walletLoading.value = true
+  walletError.value = false
+  try {
+    const result = await getMemberAiWallet(id)
+    if (request === walletRequest) wallet.value = result
+  }
+  catch {
+    if (request === walletRequest) walletError.value = true
+  }
+  finally {
+    if (request === walletRequest) walletLoading.value = false
   }
 }
 
@@ -167,6 +240,19 @@ defineExpose({ open })
   flex-direction: column;
   gap: 16px;
   height: 100%;
+}
+
+.wallet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.wallet-header h3 {
+  margin: 0;
+  font-size: 14px;
 }
 
 .credential-toolbar {

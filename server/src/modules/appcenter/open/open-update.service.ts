@@ -213,12 +213,20 @@ export class OpenUpdateService {
   private toCheckPackage(pkg: AppPackageEntity | undefined): CheckPackageVo | null {
     if (!pkg?.ossObjectKey)
       return null
-    return {
+    const base: CheckPackageVo = {
       fileName: pkg.fileName,
       fileSize: Number(pkg.fileSize),
       sha256: pkg.sha256,
       downloadUrl: this.storageService.signGetUrl(pkg.ossObjectKey),
     }
+    if (pkg.blockmapObjectKey) {
+      base.blockmapUrl = this.storageService.signGetUrl(pkg.blockmapObjectKey)
+      if (pkg.blockmapSha512)
+        base.blockmapSha512 = pkg.blockmapSha512
+      if (pkg.blockmapFileSize !== null && pkg.blockmapFileSize !== undefined)
+        base.blockmapFileSize = Number(pkg.blockmapFileSize)
+    }
+    return base
   }
 
   /** notes 首行前置 [force] 标记（应用侧展示前剔除标记行） */

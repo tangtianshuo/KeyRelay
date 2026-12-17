@@ -29,6 +29,7 @@ import { APPCENTER_MODULE_NAME, APPCENTER_PERMISSIONS } from './permissions'
 import { SkillController } from './skill/skill.controller'
 import { SkillDistributionService } from './skill/skill.service'
 import { OssStorageService } from './storage/oss-storage.service'
+import { R2StorageService } from './storage/r2-storage.service'
 import { STORAGE_SERVICE } from './storage/storage.service'
 import { UnconfiguredStorageService } from './storage/unconfigured-storage.service'
 import { VersionActionController } from './version/version-action.controller'
@@ -57,10 +58,20 @@ import { RateLimitPolicyRegistry } from '../../common/rate-limit/rate-limit-poli
     OpenUpdateService,
     SkillDistributionService,
     {
-      // OSS（region + bucket + 全局 aliyun AK）齐备装配真实实现，否则未配置 stub（服务正常启动）；
-      // AK 与短信通道共用顶层 aliyun 段（整个应用唯一一组 AK）
+      // 存储服务按配置装配：优先 Cloudflare R2，其次阿里云 OSS，均未配置时降级 UnconfiguredStorageService
       provide: STORAGE_SERVICE,
       useFactory: (configService: ConfigService) => {
+        const r2 = configService.get<{
+          accountId: string
+          endpoint: string
+          bucket: string
+          accessKeyId: string
+          secretAccessKey: string
+          publicBaseUrl: string
+        }>('r2')
+        if (r2?.bucket && r2.accessKeyId && r2.secretAccessKey && (r2.endpoint || r2.accountId))
+          return new R2StorageService(r2)
+
         const aliyun = configService.get<{ accessKeyId: string, accessKeySecret: string }>('aliyun')
         const oss = configService.get<{ region: string, bucket: string, stsRoleArn: string, stsSessionName: string }>('oss')
         if (oss?.region && oss.bucket && aliyun?.accessKeyId && aliyun.accessKeySecret)

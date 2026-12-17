@@ -7,10 +7,15 @@
 import { sha256 as sha256Hash, sha512 as sha512Hash } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 
-/** OSS 直传所需的最小凭证字段（安装包 UploadTokenVO 与图标 IconUploadTokenVO 均满足） */
+/** 对象存储直传所需的最小凭证字段（兼容阿里云 OSS STS 与 Cloudflare R2 Presigned PUT） */
 export interface OssUploadCredential {
+  provider?: 'oss' | 'r2'
   region: string
   bucket: string
+  objectKey?: string
+  blockmapObjectKey?: string
+  uploadUrl?: string
+  blockmapUploadUrl?: string
   accessKeyId: string
   accessKeySecret: string
   securityToken: string
@@ -45,10 +50,25 @@ export async function hashFile(file: File): Promise<FileHash> {
 }
 
 /**
- * STS 凭证直传单文件到 OSS（凭证 1h 时效覆盖单次上传；更大文件的断点续传由
- * 应用侧下载链路承担，管理端上传场景不引入分片续传复杂度）
+ * 凭证直传单文件到对象存储：
+ * - 若后端返回 R2 / S3 Presigned PUT 地址（uploadUrl / blockmapUploadUrl），直接 HTTP PUT 直传；
+ * - 否则走阿里云 OSS STS 直传（ali-oss 动态加载）。
  */
 export async function putObject(credential: OssUploadCredential, objectKey: string, file: File): Promise<void> {
+  const presignedUrl = credential.blockmapObjectKey && objectKey === credential.blockmapObjectKey
+    ? credential.blockmapUploadUrl
+    : credential.uploadUrl
+  if (presignedUrl) {
+    const response = await fetch(presignedUrl, {
+      method: 'PUT',
+      body: file,
+    })
+    if (!response.ok) {
+      throw new Error(`对象存储直传失败（HTTP ${response.status} ${response.statusText}）`)
+    }
+    return
+  }
+
   // ali-oss 体积大，动态 import 仅在上传时加载
   const OSSModule = await import('ali-oss')
   const client = new OSSModule.default({

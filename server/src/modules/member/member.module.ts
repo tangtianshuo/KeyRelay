@@ -23,6 +23,9 @@ import { MemberAuthService } from './auth/member-auth.service'
 import { MemberIdentityAdapter } from './auth/member-identity.adapter'
 import { MemberLoginLogService } from './auth/member-login-log.service'
 import { MEMBER_JWT, MemberTokenService } from './auth/member-token.service'
+import { NovaDwgService } from './auth/nova-dwg.service'
+import { NovaNewApiModule } from './auth/nova-new-api.module'
+import { NovaController } from './auth/nova.controller'
 import { OpenMemberAuthController } from './auth/open-member-auth.controller'
 import { OpenMemberTokenController } from './auth/open-member-token.controller'
 import { MemberCredentialEntity } from './entities/member-credential.entity'
@@ -39,6 +42,7 @@ import { PermissionRegistry } from '../system/permissions'
 
 @Module({
   imports: [
+    NovaNewApiModule,
     // 会员身份端口注册表（analytics 定义、member 注册实现）：上报链路可选校验会员态
     MemberIdentityPortsModule,
     // SubscriptionModule 提供 introspect 订阅段真值；M5 起 subscription 开放下单端点需要
@@ -54,7 +58,7 @@ import { PermissionRegistry } from '../system/permissions'
       AppEntity,
     ]),
   ],
-  controllers: [OpenMemberAuthController, OpenMemberTokenController, MemberController],
+  controllers: [OpenMemberAuthController, OpenMemberTokenController, MemberController, NovaController],
   providers: [
     MemberAuthService,
     MemberAdminService,
@@ -64,6 +68,7 @@ import { PermissionRegistry } from '../system/permissions'
     MemberIdentityAdapter,
     MemberTokenService,
     CaptchaService,
+    NovaDwgService,
     {
       // 短信通道按配置装配（认证方式扩展设计 §3.2）：真实通道 / log 降级（非生产缺配时）
       provide: SMS_CODE_SENDER,
@@ -112,8 +117,8 @@ import { PermissionRegistry } from '../system/permissions'
         }),
     },
   ],
-  // MemberAuthGuard 供 subscription 开放下单 / 轮询端点用户态鉴权（M5，领域互依经 forwardRef 解环）
-  exports: [MemberAuthGuard],
+  // MemberAuthGuard 与 MemberTokenService 供 subscription / marketplace 开放端点用户态鉴权
+  exports: [MemberAuthGuard, MemberTokenService],
 })
 export class MemberModule implements OnModuleInit {
   private readonly logger = new Logger(MemberModule.name)

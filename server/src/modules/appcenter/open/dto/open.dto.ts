@@ -50,6 +50,10 @@ export interface CheckPackageVo {
   sha256: string
   /** 2h 签名下载 URL（动态生成不落库） */
   downloadUrl: string
+  /** 可选差分索引签名下载 URL（复用 app_package.blockmap_object_key） */
+  blockmapUrl?: string
+  blockmapSha512?: string
+  blockmapFileSize?: number
 }
 
 /** 自研协议响应：无更新 / 通道停用 / 应用停用时仅 hasUpdate: false（不暴露状态细节） */

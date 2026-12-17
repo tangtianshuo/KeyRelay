@@ -5,7 +5,7 @@
  * 描述: 订阅计划管理端 DTO：分页 / 新增 / 修改（订阅与支付设计 §3.5）；durationMonths 由服务端按档位映射，不收前端值
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator'
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator'
 
 import { PageParamDto } from '../../../../common/dto/page.dto'
 import { PERIOD_TYPES } from '../../subscription.constants'
@@ -107,11 +107,46 @@ export class UpdatePlanDto {
   remark?: string
 }
 
+export class UpdatePlanContentDto {
+  @ApiPropertyOptional({ type: String, nullable: true, description: '生图模型分组，空值表示关闭或回退单模型' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^[\w.-]{1,64}$/)
+  imageGroup?: string | null
+
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'LLM / 侧边栏模型分组，空值表示关闭或回退单模型' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^[\w.-]{1,64}$/)
+  llmGroup?: string | null
+
+  @ApiPropertyOptional({ type: String, nullable: true, description: '生图默认模型 ID（可选），空值表示自动选组内首个模型或关闭生图' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^[\w./:-]{1,128}$/)
+  image?: string | null
+
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'LLM 默认模型 ID（可选），空值表示自动选组内首个模型或关闭侧边栏' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @Matches(/^[\w./:-]{1,128}$/)
+  agent?: string | null
+}
+
+export interface PlanContentVo {
+  imageGroup: string | null
+  llmGroup: string | null
+  image: string | null
+  agent: string | null
+  configured: boolean
+}
+
 /** 计划列表行 */
 export interface PlanVo {
   id: string
   appId: string
   appName: string
+  supportsAiContent: boolean
   name: string
   periodType: string
   durationMonths: number | null

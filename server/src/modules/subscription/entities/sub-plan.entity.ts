@@ -43,6 +43,22 @@ export class SubPlanEntity extends BaseEntity {
   @Column({ type: 'int', default: 0 })
   sort: number
 
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  novaImageGroup: string | null
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  novaLlmGroup: string | null
+
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  novaImageModel: string | null
+
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  novaAgentModel: string | null
+
+  /** 保存后由后台管理模型，空模型表示关闭对应入口 */
+  @Column({ type: 'boolean', default: false })
+  novaModelsConfigured: boolean
+
   /** 备注 */
   @Column({ type: 'varchar', length: 512, nullable: true })
   remark: string | null

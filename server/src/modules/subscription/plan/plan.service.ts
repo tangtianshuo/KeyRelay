@@ -4,15 +4,16 @@
  *
  * 描述: 订阅计划服务：管理端 CRUD（按应用维度）与开放端点在售清单（订阅与支付设计 §3.5、§3.1）
  */
-import { Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { In, Like, type FindOptionsWhere, type Repository } from 'typeorm'
+import { In, IsNull, Like, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import type { CreatePlanDto, OpenPlanVo, PlanPageDto, PlanVo, UpdatePlanDto } from './dto/plan.dto'
+import type { CreatePlanDto, OpenPlanVo, PlanContentVo, PlanPageDto, PlanVo, UpdatePlanContentDto, UpdatePlanDto } from './dto/plan.dto'
 import { businessError } from '../../../common/exceptions/business-error'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { AppEntity } from '../../appcenter/entities/app.entity'
 import { AppcenterErrorCode } from '../../appcenter/error-codes'
+import { NovaNewApiService } from '../../member/auth/nova-new-api.service'
 import { AppScopeService } from '../../system/app-scope/app-scope.service'
 import { SubPlanEntity } from '../entities/sub-plan.entity'
 import { SubscriptionErrorCode } from '../error-codes'
@@ -26,6 +27,7 @@ export class PlanService {
     @InjectRepository(AppEntity)
     private readonly appRepository: Repository<AppEntity>,
     private readonly appScopeService: AppScopeService,
+    private readonly nova: NovaNewApiService,
   ) {}
 
   /** 计划分页列表（应用 / 关键字 / 状态筛选，带应用名回显；按订阅域数据范围收窄） */
@@ -80,15 +82,80 @@ export class PlanService {
   async update(id: string, dto: UpdatePlanDto, userId: string): Promise<void> {
     const plan = await this.getExistsPlan(id)
     await this.appScopeService.assertAppAllowed(userId, plan.appId, 'subscription')
-    plan.name = dto.name
-    plan.periodType = dto.periodType
-    plan.durationMonths = this.mapDurationMonths(dto.periodType)
-    plan.price = dto.price
-    plan.originalPrice = dto.originalPrice ?? null
-    plan.status = dto.status
-    plan.sort = dto.sort ?? plan.sort
-    plan.remark = dto.remark ?? null
-    await this.planRepository.save(plan)
+    await this.planRepository.update({ id, deletedAt: IsNull() }, {
+      name: dto.name,
+      periodType: dto.periodType,
+      durationMonths: this.mapDurationMonths(dto.periodType),
+      price: dto.price,
+      originalPrice: dto.originalPrice ?? null,
+      status: dto.status,
+      sort: dto.sort ?? plan.sort,
+      remark: dto.remark ?? null,
+    })
+  }
+
+  private async getContentPlan(id: string, userId: string): Promise<SubPlanEntity> {
+    const plan = await this.getExistsPlan(id)
+    await this.appScopeService.assertAppAllowed(userId, plan.appId, 'subscription')
+    const app = await this.getExistsApp(plan.appId)
+    if (!this.nova.supportsPlanContent(app.appKey)) throw new NotFoundException('此应用未启用 New API 订阅内容')
+    return plan
+  }
+
+  async getContent(id: string, userId: string): Promise<PlanContentVo> {
+    const plan = await this.getContentPlan(id, userId)
+    return { ...this.nova.planContent(plan), configured: plan.novaModelsConfigured }
+  }
+
+  async listContentModels(id: string, userId: string): Promise<string[]> {
+    await this.getContentPlan(id, userId)
+    return this.nova.listEnabledModels()
+  }
+
+  async listContentGroups(id: string, userId: string) {
+    await this.getContentPlan(id, userId)
+    return this.nova.listGroups(true)
+  }
+
+  async updateContent(id: string, dto: UpdatePlanContentDto, userId: string): Promise<void> {
+    const plan = await this.getContentPlan(id, userId)
+    const current = this.nova.planContent(plan)
+    const nextImageGroup = dto.imageGroup !== undefined ? dto.imageGroup : current.imageGroup
+    const nextLlmGroup = dto.llmGroup !== undefined ? dto.llmGroup : current.llmGroup
+    const nextImage = dto.image !== undefined ? dto.image : current.image
+    const nextAgent = dto.agent !== undefined ? dto.agent : current.agent
+
+    const changedGroups = [
+      nextImageGroup !== current.imageGroup ? nextImageGroup : null,
+      nextLlmGroup !== current.llmGroup ? nextLlmGroup : null,
+    ].filter((group): group is string => Boolean(group))
+    if (changedGroups.length) {
+      const groups = await this.nova.listGroups(true)
+      const names = new Set(groups.map(group => group.name))
+      if (changedGroups.some(group => !names.has(group))) {
+        throw new BadRequestException('所选分组已不在 New API 列表中，请刷新后重新选择')
+      }
+    }
+
+    const changedModels = [
+      nextImage !== current.image ? nextImage : null,
+      nextAgent !== current.agent ? nextAgent : null,
+    ].filter((model): model is string => Boolean(model))
+    if (changedModels.length) {
+      const models = await this.nova.listEnabledModels()
+      if (changedModels.some(model => !models.includes(model))) {
+        throw new BadRequestException('所选模型已不在 New API 启用列表中，请刷新后重新选择')
+      }
+    }
+    const result = await this.planRepository.update({ id, deletedAt: IsNull() }, {
+      updater: userId,
+      novaImageGroup: nextImageGroup ?? null,
+      novaLlmGroup: nextLlmGroup ?? null,
+      novaImageModel: nextImage ?? null,
+      novaAgentModel: nextAgent ?? null,
+      novaModelsConfigured: true,
+    })
+    if (!result.affected) throw new NotFoundException('订阅计划已删除')
   }
 
   /** 删除计划（软删；存量订阅不受影响，订单侧以快照引用） */
@@ -152,23 +219,24 @@ export class PlanService {
   }
 
   /** 批量回显应用名（关联应用被软删时名称缺失显示占位） */
-  private async loadAppMap(appIds: string[]): Promise<Map<string, string>> {
+  private async loadAppMap(appIds: string[]): Promise<Map<string, AppEntity>> {
     const uniqueIds = [...new Set(appIds)]
     if (uniqueIds.length === 0)
       return new Map()
     const apps = await this.appRepository.find({
-      select: ['id', 'name'],
+      select: ['id', 'name', 'appKey'],
       where: { id: In(uniqueIds) },
       withDeleted: true,
     })
-    return new Map(apps.map(app => [app.id, app.name]))
+    return new Map(apps.map(app => [app.id, app]))
   }
 
-  private toVo(plan: SubPlanEntity, appMap: Map<string, string>): PlanVo {
+  private toVo(plan: SubPlanEntity, appMap: Map<string, AppEntity>): PlanVo {
     return {
       id: plan.id,
       appId: plan.appId,
-      appName: appMap.get(plan.appId) ?? '（应用已删除）',
+      appName: appMap.get(plan.appId)?.name ?? '（应用已删除）',
+      supportsAiContent: this.nova.supportsPlanContent(appMap.get(plan.appId)?.appKey ?? ''),
       name: plan.name,
       periodType: plan.periodType,
       durationMonths: plan.durationMonths,

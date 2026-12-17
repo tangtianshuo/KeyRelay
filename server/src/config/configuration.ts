@@ -120,6 +120,15 @@ export default () => ({
     stsRoleArn: process.env.STS_ROLE_ARN ?? '',
     stsSessionName: process.env.STS_SESSION_NAME ?? 'apphub-upload',
   },
+  r2: {
+    // Cloudflare R2（S3 兼容对象存储，配置后优先于阿里云 OSS 启用）
+    accountId: process.env.R2_ACCOUNT_ID ?? '',
+    endpoint: process.env.R2_ENDPOINT ?? '',
+    bucket: process.env.R2_BUCKET ?? '',
+    accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',
+    publicBaseUrl: process.env.R2_PUBLIC_BASE_URL ?? '',
+  },
   database: {
     // 数据库类型：默认 postgres（首选），经 DB_TYPE 按项目需要切换（仅承诺主流数据库，不做国产适配）
     type: (process.env.DB_TYPE ?? 'postgres') as DataSourceOptions['type'],

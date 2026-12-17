@@ -15,6 +15,7 @@ export interface AuthMember {
   id: string
   /** 令牌绑定的应用 AppKey（D19） */
   appKey: string
+  refreshTokenHash?: string
 }
 
 /** 取当前会员（用户态接口处理器参数用）；未经过 MemberAuthGuard 的接口取值为 undefined */
