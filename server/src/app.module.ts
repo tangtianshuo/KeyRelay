@@ -27,6 +27,8 @@ import { SignatureModule } from './common/signature/signature.module'
 import { AuditSubscriber } from './common/subscribers/audit.subscriber'
 import configuration from './config/configuration'
 import { MemberModule } from './modules/member/member.module'
+import { PaymentModule } from './modules/payment/payment.module'
+import { ShopModule } from './modules/shop/shop.module'
 import { JwtAuthGuard } from './modules/system/guards/jwt-auth.guard'
 import { PermissionsGuard } from './modules/system/guards/permissions.guard'
 import { OperateLogInterceptor } from './modules/system/operate-log/operate-log.interceptor'
@@ -79,8 +81,12 @@ import { SystemModule } from './modules/system/system.module'
     RateLimitModule,
     // 系统管理：认证 / 用户 / 角色 + 权限注册表（全局模块，导出 Guard 依赖的服务）
     SystemModule,
-    // 会员：凭证 / 双令牌 / 登录锁定，门户注册登录与管理端接口（商城 M1 起扩展 shop / payment 模块）
+    // 会员：凭证 / 双令牌 / 登录锁定，门户注册登录与管理端接口
     MemberModule,
+    // 商城：供应商 / 商品 / 批次 / 卡密四域（M1 供货与目录）
+    ShopModule,
+    // 支付：渠道适配 / 回调 / 查单 / sweep 兜底（M2 mock 渠道先行，M3 接真实渠道）
+    PaymentModule,
   ],
   controllers: [AppController],
   providers: [

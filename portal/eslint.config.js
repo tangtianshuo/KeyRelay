@@ -66,9 +66,9 @@ export default tseslint.config(
       'vue/html-indent': ['error', 2],
       'vue/html-quotes': ['error', 'double'],
 
-      // 页面入口为目录 + index.vue（views 惯例）；根组件 App、首页 Home 与登录页 Login 单词命名
-      // （路由 name 一律 PascalCase，页面 defineOptions name 与路由 name 对齐）
-      'vue/multi-word-component-names': ['error', { ignores: ['App', 'Home', 'Login', 'index'] }],
+      // 页面入口为目录 + index.vue（views 惯例）；根组件 App、首页 Home、登录页 Login、注册页 Register
+      // 与工作台 Workbench 单词命名（路由 name 一律 PascalCase，页面 defineOptions name 与路由 name 对齐）
+      'vue/multi-word-component-names': ['error', { ignores: ['App', 'Home', 'Login', 'Register', 'Workbench', 'index'] }],
     },
   },
   {

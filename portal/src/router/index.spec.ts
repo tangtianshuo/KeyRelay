@@ -1,16 +1,52 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { saveStoredAuth } from '@/utils/auth-storage'
 
 import router from './index'
 
 describe('门户路由', () => {
-  it('注册首页与会员登录两条路由，name 一律 PascalCase（路由 name ↔ 页面 defineOptions name 契约）', () => {
+  beforeEach(() => {
+    // 受限页守卫消费 auth store：测试需挂载 Pinia 并隔离本地会话
+    setActivePinia(createPinia())
+    localStorage.clear()
+  })
+
+  it('注册基础页与商城购买链路全部路由，name 一律 PascalCase（路由 name ↔ 页面 defineOptions name 契约）', () => {
     const routePaths = router.getRoutes().map((route) => route.path)
-    expect(routePaths).toContain('/')
-    expect(routePaths).toContain('/login')
+    expect(routePaths).toEqual(expect.arrayContaining([
+      '/',
+      '/login',
+      '/register',
+      '/workbench',
+      '/product/:id',
+      '/checkout/:id',
+      '/pay/:orderNo',
+      '/my/orders',
+      '/my/cases',
+    ]))
 
     const routeNames = router.getRoutes().map((route) => route.name)
-    expect(routeNames).toContain('Home')
-    expect(routeNames).toContain('Login')
+    expect(routeNames).toEqual(expect.arrayContaining([
+      'Home',
+      'Login',
+      'Register',
+      'Workbench',
+      'ProductDetail',
+      'OrderCheckout',
+      'PayResult',
+      'MyOrders',
+      'MyCases',
+    ]))
+  })
+
+  it('商品详情页公开可看（不挂 requiresAuth），结算 / 支付结果 / 我的订单 / 工单受限', () => {
+    const byName = new Map(router.getRoutes().map((route) => [route.name, route]))
+    expect(byName.get('ProductDetail')?.meta.requiresAuth).toBeUndefined()
+    expect(byName.get('OrderCheckout')?.meta.requiresAuth).toBe(true)
+    expect(byName.get('PayResult')?.meta.requiresAuth).toBe(true)
+    expect(byName.get('MyOrders')?.meta.requiresAuth).toBe(true)
+    expect(byName.get('MyCases')?.meta.requiresAuth).toBe(true)
   })
 
   it('路由切换后按 meta.title 更新浏览器标签页标题', async () => {
@@ -18,5 +54,29 @@ describe('门户路由', () => {
     await router.isReady()
 
     expect(document.title).toBe('KeyRelay - 会员登录')
+  })
+
+  it('未登录访问受限页跳转登录页并携回跳地址', async () => {
+    await router.push('/workbench')
+
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/workbench')
+
+    await router.push('/my/orders')
+
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe('/my/orders')
+  })
+
+  it('已登录访问受限页正常放行', async () => {
+    saveStoredAuth({ accessToken: 'access-token', refreshToken: 'refresh-token', expiresIn: 900, nickname: 'tester' })
+
+    await router.push('/workbench')
+
+    expect(router.currentRoute.value.path).toBe('/workbench')
+
+    await router.push('/my/orders')
+
+    expect(router.currentRoute.value.path).toBe('/my/orders')
   })
 })

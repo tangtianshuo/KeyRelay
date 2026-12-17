@@ -7,16 +7,22 @@
 import {
   Collection,
   Document,
+  Goods,
   HomeFilled,
   Key,
   Menu,
   Odometer,
   OfficeBuilding,
+  Service,
   Setting,
+  Shop,
+  ShoppingBag,
   Suitcase,
+  Tickets,
   Tools,
   User,
   UserFilled,
+  Warning,
 } from '@element-plus/icons-vue'
 import type { Component } from 'vue'
 
@@ -24,6 +30,12 @@ import type { Component } from 'vue'
 const ICON_MAP: Record<string, Component> = {
   home: HomeFilled,
   dashboard: Odometer,
+  shop: Shop,
+  supplier: ShoppingBag,
+  goods: Goods,
+  order: Tickets,
+  warning: Warning,
+  'after-sale': Service,
   system: Setting,
   user: User,
   peoples: UserFilled,

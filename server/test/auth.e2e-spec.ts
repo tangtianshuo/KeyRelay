@@ -216,11 +216,12 @@ describe('Auth (e2e)', () => {
           nickname: '系统管理员',
         })
         expect(body.data?.roles).toEqual(['super_admin'])
-        // super_admin 收敛：返回注册表全集（system 30 项 + member 6 项）
+        // super_admin 收敛：返回注册表全集（system 30 项 + member 6 项 + shop 6 项）
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.USER_QUERY)
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.DICT_QUERY)
         expect(body.data?.permissions).toContain('member:member:query')
-        expect(body.data?.permissions?.length).toBe(36)
+        expect(body.data?.permissions).toContain('shop:order:query')
+        expect(body.data?.permissions?.length).toBe(42)
       })
   })
 

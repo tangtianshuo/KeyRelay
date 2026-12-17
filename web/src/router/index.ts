@@ -12,6 +12,7 @@ import DefaultLayout from '@/layouts/default/index.vue'
 
 import { homeRoutes } from './modules/home'
 import { profileRoutes } from './modules/profile'
+import { shopRoutes } from './modules/shop'
 import { systemRoutes } from './modules/system'
 
 declare module 'vue-router' {
@@ -38,6 +39,7 @@ declare module 'vue-router' {
 /** 布局内业务路由（侧栏菜单由该树按权限过滤生成，顺序即菜单顺序；新增业务模块在 router/modules/ 建文件后于此合并） */
 export const layoutChildren: RouteRecordRaw[] = [
   ...homeRoutes,
+  ...shopRoutes,
   ...systemRoutes,
   ...profileRoutes,
   {

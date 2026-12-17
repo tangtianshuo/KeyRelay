@@ -300,7 +300,7 @@ describe('SystemExtension (e2e)', () => {
       })
   })
 
-  it('权限点清单应返回注册表全集（system 30 项 + member 6 项 = 36 项，角色分配弹窗数据源）', () => {
+  it('权限点清单应返回注册表全集（system 30 项 + member 6 项 + shop 6 项 = 42 项，角色分配弹窗数据源）', () => {
     return request(server)
       .get('/api/system/permission/list')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -308,8 +308,9 @@ describe('SystemExtension (e2e)', () => {
       .expect((res) => {
         const body = res.body as ApiResponse<PermissionPoint[]>
         expect(body.code).toBe(0)
-        expect(body.data?.length).toBe(36)
+        expect(body.data?.length).toBe(42)
         expect(body.data?.map(point => point.code)).toContain('system:dict:query')
+        expect(body.data?.map(point => point.code)).toContain('shop:product:review')
         expect(body.data?.every(point => typeof point.label === 'string' && point.label.length > 0)).toBe(true)
       })
   })

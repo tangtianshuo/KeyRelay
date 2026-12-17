@@ -15,20 +15,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目现状
 
-KeyRelay 是**虚拟密钥（成品卡密）商城**，fork 自 AppHub 应用管理平台（底座框架 n-1）并于 2026-12-17 完成 **M0 工程隔离**：断开对 AppHub 的一切依赖（旧模块、旧表、原库、品牌文案），可从空库独立启动。业务主文档为 [docs/虚拟密钥商城/独立开发规划.md](docs/虚拟密钥商城/独立开发规划.md)（含交易链路、数据与接口草案、里程碑 M1~M4 与验收标准）——**后续商城业务开发（M1 会员与供货起）一律以该文档为准，先补设计再写代码**。
+KeyRelay 是**虚拟密钥（成品卡密）商城**，fork 自 AppHub 应用管理平台（底座框架 n-1）并于 2026-12-17 完成 **M0 工程隔离 + M1 供货 / M2 交易 / M3 支付与售后全量交付**（M4 部署资产就绪，真实渠道联调待商户资质、试卖待域名与收款主体）。业务文档链：[独立开发规划](docs/虚拟密钥商城/独立开发规划.md)（里程碑总纲）→ [商城核心设计](docs/虚拟密钥商城/商城核心设计.md)（领域模型 / 接口契约 / 交易流程，**业务开发以此为准**）→ [上线运行手册](docs/虚拟密钥商城/上线运行手册.md)。
 
 **结构**：一个后端 + 两个前端 + 一套浏览器验收——
 
-- `server/`（NestJS 11 + TypeORM + PostgreSQL）：保留系统底座（认证 / 用户 / 角色 / 部门 / 岗位 / 字典 / 参数 / 操作日志 / 登录日志九域 + 全局 Guard 链「签名 → JWT 认证 → 权限」+ 权限注册表 + 统一响应 / 异常 / 审计 / 限流 / 签名）与精简后的会员域（凭证五类型 / 双令牌 / 防爆破锁定 / 验证码通道 / 管理端）；AppHub 的 appcenter / subscription / analytics / dashboard / marketplace / demo 模块已整体移除
-- `web/`（运营站，端口 5180）：平台员工用——运营工作台（四张待办占位卡，M1 起接真数据）+ 系统管理八页 + 个人中心；AppHub 业务页面（应用中心 / 会员管理 / 订阅管理 / 数据分析 / 内容商城 / 开发示例）已移除
-- `portal/`（商城门户，端口 5181，生产挂 `/portal/` 子路径）：采购人 / 供应商用——M0 为纯前端骨架（首页品牌 + 商品目录占位、会员登录页占位），登录接口 M1 接入
+- `server/`（NestJS 11 + TypeORM + PostgreSQL）：系统底座（认证 / 用户 / 角色 / 部门 / 岗位 / 字典 / 参数 / 操作日志 / 登录日志九域 + 全局 Guard 链「签名 → JWT 认证 → 权限」+ 权限注册表 + 统一响应 / 异常 / 审计 / 限流 / 签名）+ 会员域（凭证五类型 / 双令牌 / 防爆破锁定 / 验证码通道 / 管理端，网页会话无应用维度）+ **shop 商城模块**（供应商 / 商品 / 批次 / 卡密 / 订单 / 工单六域，错误码段 007）+ **payment 支付模块**（渠道适配层：mock 演练 + 微信 Native + 支付宝当面付，回调 / 查单退避 / 每小时 sweep 兜底，错误码段 008）。卡密 AES-256-GCM 加密（`KEYRELAY_KEY_ENC_KEY`）+ HMAC-SHA256 指纹去重（`KEYRELAY_KEY_FINGERPRINT_KEY`），双钥分离、生产 fail-fast；下单在 PG 事务内 `FOR UPDATE SKIP LOCKED` 选码预留，支付核对与交付同事务，超时关单仅「渠道确认未付」才释放
+- `web/`（运营站，端口 5180）：平台员工用——运营工作台（待办占位卡）+ 商城管理五页（入驻审核 / 商品审核定价 / 订单查询 / 支付异常 / 售后工单，权限点 `shop:*`）+ 系统管理八页 + 个人中心
+- `portal/`（商城门户，端口 5181，生产挂 `/portal/` 子路径）：采购人 / 供应商用——会员注册登录（真实接口 + 刷新重放）、商品目录 / 详情 / 下单 / 支付结果轮询 / 取码（一键复制）/ 我的订单 / 售后工单 / 供应商工作台（入驻 / 商品 / 卡密导入）；C 端轻量骨架（`--portal-*` token，无 UI 库）
 - `e2e/`（Playwright）：双站点（web 5180 + portal 5181）浏览器验收；全链路用例依赖真实后端，无库环境自动跳过
 
 **会员域精简要点**（相对 AppHub 时代）：去应用维度——令牌载荷只剩 `sub`、refresh token 不绑应用、登录锁定与登录日志维度为 `(credentialType, identifier)`、会员无 `registeredAppId`；开放接口从「AppKey + HMAC 签名」改为普通网页会话（`/api/member/auth/*`，@Public 免管理端 JWT，用户态接口挂 `MemberAuthGuard`）；NOVA、introspect 订阅段、会员身份端口已删除。
 
 **关键约定**：种子账号 admin / admin123（初始口令经参数 `system.user.init-password` → env → admin123 三级兜底；仅见于 README 等开发者文档，登录页不展示，对外部署后应立即在个人中心改密）；**迁移为唯一建表通道**（本地 `.env` 的 `DB_SYNC` 已关，生产强制关闭并告警）；独立业务库默认名 `keyrelay`（configuration 有防回归测试断言模板与默认值不得指向 `apphub`）；前端端口 5180（web）/ 5181（portal）均 `strictPort`；`@nestjs/jwt` 锁 **11.x**（12 为 ESM-only，Jest CJS 不兼容）；member JWT 密钥经 `MEMBER_JWT_SECRET` 配置（生产启动 fail-fast 校验非默认值）；短信 / 邮件通道经 `SMS_*` / `MAIL_*` 配置（生产缺配置启动 fail-fast，非生产降级 log 通道）。
 
-**验证基线**：`pnpm check` 全绿（server 单测 323 + e2e 41、web 单测 119、portal 单测 2）、浏览器 e2e 24 用例（门户冒烟 3 例常跑；全链路用例有库环境执行，无库自动跳过）。
+**验证基线**：`pnpm check` 全绿（server 单测 346 + 后端 e2e 48——含真实 PostgreSQL **交易演练七场景**〔并发抢码 / 迟到回调 / 流水占用 / 退款不回库等，无库自动跳过〕）。
 
 ## 语言约定
 
@@ -86,11 +86,11 @@ VS Code 调试：`.vscode/launch.json` 提供一键配置（仅前端 / 仅后�
 ### 后端（server/）
 
 - **配置**：环境变量（`.env`，模板 `.env.example`）→ `src/config/configuration.ts` 汇总 → `ConfigService` 读取。业务代码**不直接读 `process.env`**；`configuration.spec.ts` 守护「默认值与模板不得指向历史 apphub 库」的隔离契约
-- **数据库**：`TypeOrmModule.forRootAsync` 装配；`autoLoadEntities: true` —— 新实体只需在业务模块中 `forFeature([...])` 注册；业务实体**一律继承** `common/orm/base.entity.ts` 的 `BaseEntity`（uuid 主键 + 审计字段自动填充 + 软删，ADR-004）；表 / 列名蛇形小写（`SnakeNamingStrategy`）；`DB_SYNC=true`（仅开发）自动同步表结构，**生产强制关闭并告警**，建表与升级走 `migration:run`（实体为 schema 唯一事实源，见 [docs/决策/ADR-005](docs/决策/ADR-005-数据库迁移策略.md)）。迁移链为 KeyRelay 独立六段：uuid 扩展 → system 底座表 → 种子 → system 扩展表 + 字典种子 → 精简版 member 表
-- **业务模块**：按领域放 `server/src/modules/<领域>/`，生成骨架：`pnpm --filter server exec nest g resource modules/<领域>`；现有 `system`（底座）与 `member`（会员域）两模块，商城业务 `shop` / `payment` 模块按规划文档 §5 落地
+- **数据库**：`TypeOrmModule.forRootAsync` 装配；`autoLoadEntities: true` —— 新实体只需在业务模块中 `forFeature([...])` 注册；业务实体**一律继承** `common/orm/base.entity.ts` 的 `BaseEntity`（uuid 主键 + 审计字段自动填充 + 软删，ADR-004）；表 / 列名蛇形小写（`SnakeNamingStrategy`）；`DB_SYNC=true`（仅开发）自动同步表结构，**生产强制关闭并告警**，建表与升级走 `migration:run`（实体为 schema 唯一事实源，见 [docs/决策/ADR-005](docs/决策/ADR-005-数据库迁移策略.md)）。迁移链为 KeyRelay 独立八段：uuid 扩展 → system 底座表 → 种子 → system 扩展表 + 字典种子 → 精简版 member 表 → shop 四表 → 交易四表
+- **业务模块**：按领域放 `server/src/modules/<领域>/`，生成骨架：`pnpm --filter server exec nest g resource modules/<领域>`；现有 `system`（底座）/ `member`（会员）/ `shop`（商城六域）/ `payment`（渠道适配）四模块；shop 与 payment 的装配解耦：OrderService 由 ShopModule 导出、PaymentModule 引入，渠道注册表经 ModuleRef 懒解析（避免循环依赖）
 - **全局设施**（main.ts）：路由前缀 `/api`、ValidationPipe（transform + whitelist + forbidNonWhitelisted）、CORS、Swagger（`SWAGGER_ENABLED` 控制）
 - **横切中间件**（`common/middleware/`，经 AppModule 的 NestModule 注册，e2e 自动继承）：请求上下文（每请求开启 AsyncLocalStorage 域，供审计填充读取操作人）→ 安全响应头（全部响应注入 6 个防御头）→ 请求访问日志（`/api` 业务接口输出一行：方法 / 路径 / 状态码 / 业务 code / 耗时；业务 code 由拦截器与异常过滤器回填到 request）
-- **认证与权限**（`modules/system/`，详见 [权限设计](docs/指南/权限设计.md)）：全局 Guard 链 **签名 → JWT 认证 → 权限**（APP_GUARD 数组顺序）；`@Public()` 豁免 JWT、`@SkipSignature()` 豁免签名；接口挂 `@RequirePermissions(...权限点常量)`（OR 语义）；无状态 JWT（Bearer + 逐请求查库存在性校验，ADR-003）；权限点注册表为**多模块聚合**——新模块在模块自己的 `permissions.ts` 登记清单、模块 `onModuleInit` 中 `registerModule` 接入（首段 = 模块名，启动期 fail-fast），错误码常量在 `error-codes.ts` 登记（模块段唯一，现行分段：通用 000 / system 001 / member 004，商城模块按新段顺延登记）
+- **认证与权限**（`modules/system/`，详见 [权限设计](docs/指南/权限设计.md)）：全局 Guard 链 **签名 → JWT 认证 → 权限**（APP_GUARD 数组顺序）；`@Public()` 豁免 JWT、`@SkipSignature()` 豁免签名；接口挂 `@RequirePermissions(...权限点常量)`（OR 语义）；无状态 JWT（Bearer + 逐请求查库存在性校验，ADR-003）；权限点注册表为**多模块聚合**——新模块在模块自己的 `permissions.ts` 登记清单、模块 `onModuleInit` 中 `registerModule` 接入（首段 = 模块名，启动期 fail-fast），错误码常量在 `error-codes.ts` 登记（模块段唯一，现行分段：通用 000 / system 001 / member 004 / shop 007 / payment 008）
 - **错误码**：九位分段体系（模块 / 子域 / 序号各 3 位，`ErrorCode` 常量为唯一出处，通用段见 `common/errors/error-code.ts`；`BusinessError` 默认未分类业务码 999），详见 [统一响应与异常处理设计](docs/指南/统一响应与异常处理设计.md)
 - **测试**：Jest。单元测试与源码同目录（`*.spec.ts`）；e2e 在 `test/`，通过 `overrideProvider(getDataSourceToken())` 打桩跳过真实数据库
 
