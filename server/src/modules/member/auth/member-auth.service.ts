@@ -2,8 +2,8 @@
  * 作者: Harley-xk
  * 创建: 2026-10-17
  *
- * 描述: 终端认证服务：注册 / 登录（防爆破锁定）/ 刷新轮换 / 登出 / 绑定合并 / introspect（统一认证设计 §3）；
- * M4 起五类型凭证分流：password 密文比对、phone/email 验证码（登录即注册）、wechat/alipay 扫码标识（认证方式扩展设计 §3.3）
+ * 描述: 终端认证服务：注册 / 登录（防爆破锁定）/ 刷新轮换 / 登出 / 绑定合并（统一认证设计 §3）；
+ * 五类型凭证分流：password 密文比对、phone/email 验证码（登录即注册）、wechat/alipay 扫码标识（认证方式扩展设计 §3.3）
  */
 import { Injectable, Logger } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
@@ -17,7 +17,6 @@ import type { SendCodeDto } from './dto/open-member.dto'
 import type {
   BindCredentialDto,
   BindResultVo,
-  IntrospectVo,
   LoginMemberDto,
   RegisterMemberDto,
 } from './dto/open-member.dto'
@@ -27,9 +26,6 @@ import { MemberTokenService, type TokenPairVo } from './member-token.service'
 import type { ErrorCode } from '../../../common/errors/error-code'
 import { businessError, BusinessError } from '../../../common/exceptions/business-error'
 import type { ClientInfo } from '../../../common/utils/client-info'
-import { AppEntity } from '../../appcenter/entities/app.entity'
-import { AppcenterErrorCode } from '../../appcenter/error-codes'
-import { SubscriptionService } from '../../subscription/sub/subscription.service'
 import { MemberCredentialEntity } from '../entities/member-credential.entity'
 import { MemberLoginLogEntity } from '../entities/member-login-log.entity'
 import { MemberEntity } from '../entities/member.entity'
@@ -60,20 +56,16 @@ export class MemberAuthService {
     private readonly memberRepository: Repository<MemberEntity>,
     @InjectRepository(MemberCredentialEntity)
     private readonly credentialRepository: Repository<MemberCredentialEntity>,
-    @InjectRepository(AppEntity)
-    private readonly appRepository: Repository<AppEntity>,
     private readonly tokenService: MemberTokenService,
     private readonly loginLockService: LoginLockService,
     private readonly loginLogService: MemberLoginLogService,
-    private readonly subscriptionService: SubscriptionService,
     private readonly captchaService: CaptchaService,
   ) {}
 
   /** 注册（注册即登录）：五类型分流，唯一性含软删行（防抢注）；验证码类型验码在唯一性之后（冲突不消耗验证码） */
-  async register(dto: RegisterMemberDto, appKey: string, client: ClientInfo): Promise<TokenPairVo> {
+  async register(dto: RegisterMemberDto, client: ClientInfo): Promise<TokenPairVo> {
     this.assertTypeSupported(dto.type)
     this.assertCredentialFormat(dto.type, dto.identifier, dto.credential)
-    const app = await this.getEnabledApp(appKey)
 
     const existed = await this.credentialRepository.findOne({
       where: { credentialType: dto.type, identifier: dto.identifier },
@@ -89,29 +81,28 @@ export class MemberAuthService {
       CODE_TYPES.includes(dto.type)
       && !this.captchaService.verify(dto.type, dto.identifier, dto.credential)
     ) {
-      await this.loginLockService.recordFailure(appKey, dto.type, dto.identifier)
-      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, appKey, dto, client, MemberErrorCode.VERIFY_CODE_INVALID)
+      await this.loginLockService.recordFailure(dto.type, dto.identifier)
+      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, dto, client, MemberErrorCode.VERIFY_CODE_INVALID)
       throw businessError(MemberErrorCode.VERIFY_CODE_INVALID.message, {
         code: MemberErrorCode.VERIFY_CODE_INVALID,
       })
     }
 
-    const { member } = await this.createMemberWithCredential(dto.type, dto.identifier, dto.nickname, app, dto.credential)
+    const { member } = await this.createMemberWithCredential(dto.type, dto.identifier, dto.nickname, dto.credential)
 
-    const pair = await this.tokenService.issueTokenPair(member.id, app.id, appKey, client.ip)
-    this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, appKey, dto, client)
+    const pair = await this.tokenService.issueTokenPair(member.id, client.ip)
+    this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client)
     return pair
   }
 
   /** 登录：锁定检查 → 类型分流凭证校验（密码统一失败文案 / 验证码单次作废 / 扫码占位）→ 禁用校验 → 清锁发令牌 */
-  async login(dto: LoginMemberDto, appKey: string, client: ClientInfo): Promise<TokenPairVo> {
+  async login(dto: LoginMemberDto, client: ClientInfo): Promise<TokenPairVo> {
     this.assertTypeSupported(dto.type)
     this.assertCredentialFormat(dto.type, dto.identifier, dto.credential)
-    const app = await this.getEnabledApp(appKey)
 
-    const lockedUntil = await this.loginLockService.getLockedUntil(appKey, dto.type, dto.identifier)
+    const lockedUntil = await this.loginLockService.getLockedUntil(dto.type, dto.identifier)
     if (lockedUntil) {
-      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, appKey, dto, client, MemberErrorCode.LOGIN_LOCKED)
+      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, dto, client, MemberErrorCode.LOGIN_LOCKED)
       throw businessError(MemberErrorCode.LOGIN_LOCKED.message, {
         code: MemberErrorCode.LOGIN_LOCKED,
       })
@@ -135,8 +126,8 @@ export class MemberAuthService {
         ? bcrypt.compareSync(dto.credential, credential.credentialSecret)
         : false
       if (!credential || !existingMember || !secretOk) {
-        await this.loginLockService.recordFailure(appKey, dto.type, dto.identifier)
-        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, existingMember?.id ?? null, appKey, dto, client, MemberErrorCode.LOGIN_FAILED)
+        await this.loginLockService.recordFailure(dto.type, dto.identifier)
+        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, existingMember?.id ?? null, dto, client, MemberErrorCode.LOGIN_FAILED)
         throw businessError(MemberErrorCode.LOGIN_FAILED.message, {
           code: MemberErrorCode.LOGIN_FAILED,
         })
@@ -150,16 +141,16 @@ export class MemberAuthService {
         CODE_TYPES.includes(dto.type)
         && !this.captchaService.verify(dto.type, dto.identifier, dto.credential)
       ) {
-        await this.loginLockService.recordFailure(appKey, dto.type, dto.identifier)
-        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, existingMember?.id ?? null, appKey, dto, client, MemberErrorCode.VERIFY_CODE_INVALID)
+        await this.loginLockService.recordFailure(dto.type, dto.identifier)
+        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, existingMember?.id ?? null, dto, client, MemberErrorCode.VERIFY_CODE_INVALID)
         throw businessError(MemberErrorCode.VERIFY_CODE_INVALID.message, {
           code: MemberErrorCode.VERIFY_CODE_INVALID,
         })
       }
-      // 扫码分支：credential 为占位不校验（C4 信任签名层）
+      // 扫码分支：credential 为占位不校验（C4 信任外部身份层）
       if (!credential) {
         // 查无凭证自动注册（登录即注册，C5；验证码 / 扫码共用，可携昵称）
-        const created = await this.createMemberWithCredential(dto.type, dto.identifier, dto.nickname, app)
+        const created = await this.createMemberWithCredential(dto.type, dto.identifier, dto.nickname)
         member = created.member
         activeCredential = created.credential
       }
@@ -169,8 +160,8 @@ export class MemberAuthService {
       }
       else {
         // 凭证指向会员已软删：标识占位不释放（I9 防抢注），统一失败文案
-        await this.loginLockService.recordFailure(appKey, dto.type, dto.identifier)
-        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, appKey, dto, client, MemberErrorCode.LOGIN_FAILED)
+        await this.loginLockService.recordFailure(dto.type, dto.identifier)
+        this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, null, dto, client, MemberErrorCode.LOGIN_FAILED)
         throw businessError(MemberErrorCode.LOGIN_FAILED.message, {
           code: MemberErrorCode.LOGIN_FAILED,
         })
@@ -178,30 +169,29 @@ export class MemberAuthService {
     }
 
     if (member.status !== MEMBER_STATUS.ACTIVE) {
-      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, appKey, dto, client, MemberErrorCode.MEMBER_DISABLED)
+      this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client, MemberErrorCode.MEMBER_DISABLED)
       throw businessError(MemberErrorCode.MEMBER_DISABLED.message, {
         code: MemberErrorCode.MEMBER_DISABLED,
       })
     }
 
-    await this.loginLockService.recordSuccess(appKey, dto.type, dto.identifier)
+    await this.loginLockService.recordSuccess(dto.type, dto.identifier)
     const now = new Date()
     await this.memberRepository.update(member.id, { lastLoginAt: now })
     await this.credentialRepository.update(activeCredential.id, { lastUsedAt: now })
-    const pair = await this.tokenService.issueTokenPair(member.id, app.id, appKey, client.ip)
-    this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, appKey, dto, client)
+    const pair = await this.tokenService.issueTokenPair(member.id, client.ip)
+    this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client)
     return pair
   }
 
-  /** 发送验证码（开放 API）：格式 → 应用有效 → bind 场景归属预检（C12）→ 频控与发送（验证码域） */
-  async sendCode(dto: SendCodeDto, appKey: string, client: ClientInfo): Promise<void> {
+  /** 发送验证码：格式 → bind 场景归属预检（C12）→ 频控与发送（验证码域） */
+  async sendCode(dto: SendCodeDto, client: ClientInfo): Promise<void> {
     if (!CODE_TYPES.includes(dto.type)) {
       throw businessError(MemberErrorCode.CREDENTIAL_TYPE_UNSUPPORTED.message, {
         code: MemberErrorCode.CREDENTIAL_TYPE_UNSUPPORTED,
       })
     }
     this.assertIdentifierFormat(dto.type, dto.identifier)
-    await this.getEnabledApp(appKey)
 
     if (dto.scene === 'bind') {
       // 归属预检：已归属任何会员（含软删）即拒，不消耗通道成本；权威归属以 bind 事务内为准（C12 时间窗说明）
@@ -210,7 +200,7 @@ export class MemberAuthService {
         withDeleted: true,
       })
       if (existed) {
-        this.recordCodeSendLog(dto, appKey, client, MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER.code, MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER.message)
+        this.recordCodeSendLog(dto, client, MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER.code, MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER.message)
         throw businessError(MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER.message, {
           code: MemberErrorCode.CREDENTIAL_OWNED_BY_OTHER,
         })
@@ -219,30 +209,23 @@ export class MemberAuthService {
 
     try {
       await this.captchaService.send(dto.type, dto.identifier)
-      this.recordCodeSendLog(dto, appKey, client, 0, null)
+      this.recordCodeSendLog(dto, client, 0, null)
     }
     catch (err) {
       const code = err instanceof BusinessError ? err.code : 999
       const message = err instanceof Error ? err.message : String(err)
-      this.recordCodeSendLog(dto, appKey, client, code, message)
+      this.recordCodeSendLog(dto, client, code, message)
       throw err
     }
   }
 
   /** 刷新令牌：轮换语义——旧 refresh 条件吊销（并发竞态只有一个成功）+ 签发新令牌对 */
-  async refresh(refreshToken: string, appKey: string, client: ClientInfo): Promise<TokenPairVo> {
-    const app = await this.getEnabledApp(appKey)
+  async refresh(refreshToken: string, client: ClientInfo): Promise<TokenPairVo> {
     const hash = this.tokenService.hashRefreshToken(refreshToken)
     const row = await this.tokenService.findActiveByHash(hash)
     if (!row) {
       throw businessError(MemberErrorCode.REFRESH_TOKEN_INVALID.message, {
         code: MemberErrorCode.REFRESH_TOKEN_INVALID,
-      })
-    }
-    // 令牌绑定应用（D19）：A 应用签发的 refresh 携 B 应用签名调用即拒绝
-    if (row.appId !== app.id) {
-      throw businessError(MemberErrorCode.TOKEN_APP_MISMATCH.message, {
-        code: MemberErrorCode.TOKEN_APP_MISMATCH,
       })
     }
     const member = await this.memberRepository.findOne({ where: { id: row.memberId } })
@@ -264,16 +247,16 @@ export class MemberAuthService {
         code: MemberErrorCode.REFRESH_TOKEN_INVALID,
       })
     }
-    return this.tokenService.issueTokenPair(row.memberId, app.id, appKey, client.ip)
+    return this.tokenService.issueTokenPair(row.memberId, client.ip)
   }
 
   /** 登出：吊销 body 携带的 refresh（幂等；仅本人令牌可吊销），记登出日志 */
-  async logout(memberId: string, refreshToken: string, appKey: string, client: ClientInfo): Promise<void> {
+  async logout(memberId: string, refreshToken: string, client: ClientInfo): Promise<void> {
     const hash = this.tokenService.hashRefreshToken(refreshToken)
     const row = await this.tokenService.findActiveByHash(hash)
     if (row?.memberId === memberId)
       await this.tokenService.revokeByHash(hash)
-    this.recordLogoutLog(memberId, appKey, client)
+    this.recordLogoutLog(memberId, client)
   }
 
   /** 绑定合并（用户态）：三分支——新凭证追加 / 幂等 / 归属他人拒绝（统一认证设计 §3.2）；幂等分支不消耗验证码 */
@@ -316,33 +299,13 @@ export class MemberAuthService {
     })
   }
 
-  /** 令牌在线校验（D7）：会员身份 + 订阅状态（M3 注入真值，主张 I6） */
-  async introspect(memberId: string, appKey: string): Promise<IntrospectVo> {
-    const member = await this.memberRepository.findOne({ where: { id: memberId } })
-    if (!member) {
-      throw businessError(MemberErrorCode.MEMBER_NOT_EXISTS.message, {
-        code: MemberErrorCode.MEMBER_NOT_EXISTS,
-      })
-    }
-    return {
-      member: {
-        id: member.id,
-        nickname: member.nickname,
-        avatarUrl: member.avatarUrl,
-        status: member.status,
-      },
-      // 订阅段真值由 subscription 域提供（appKey 为令牌绑定应用，D19）
-      subscription: await this.subscriptionService.getIntrospectSegment(memberId, appKey),
-    }
-  }
-
   /** 按有效 access token 中的会员 id 查启用会员：Guard 逐请求存在性校验（对齐 D18 即时失效语义） */
   async getActiveMemberById(id: string): Promise<MemberEntity | null> {
     const member = await this.memberRepository.findOne({ where: { id } })
     return member?.status === MEMBER_STATUS.ACTIVE ? member : null
   }
 
-  /** 凭证类型白名单（M4 五类型全开放，非法类型 0042001） */
+  /** 凭证类型白名单（五类型全开放，非法类型 0042001） */
   private assertTypeSupported(type: string): void {
     if (!SUPPORTED_TYPES.includes(type)) {
       throw businessError(MemberErrorCode.CREDENTIAL_TYPE_UNSUPPORTED.message, {
@@ -375,7 +338,9 @@ export class MemberAuthService {
       })
     }
     if (CODE_TYPES.includes(type) && !VERIFY_CODE_PATTERN.test(credential)) {
-      throw businessError('验证码须为 6 位数字', { code: MemberErrorCode.CREDENTIAL_FORMAT_INVALID })
+      throw businessError('验证码须为 6 位数字', {
+        code: MemberErrorCode.CREDENTIAL_FORMAT_INVALID,
+      })
     }
   }
 
@@ -384,7 +349,6 @@ export class MemberAuthService {
     type: string,
     identifier: string,
     nickname: string | undefined,
-    app: AppEntity,
     rawCredential?: string,
   ): Promise<{ member: MemberEntity, credential: MemberCredentialEntity }> {
     return this.dataSource.transaction(async (manager) => {
@@ -397,7 +361,6 @@ export class MemberAuthService {
         entity.nickname = this.generateNickname()
       entity.avatarUrl = null
       entity.status = MEMBER_STATUS.ACTIVE
-      entity.registeredAppId = app.id
       const member = await manager.save(MemberEntity, entity)
 
       const credential = new MemberCredentialEntity()
@@ -416,22 +379,6 @@ export class MemberAuthService {
     return type === CREDENTIAL_TYPE.PASSWORD ? bcrypt.hashSync(rawCredential, BCRYPT_COST) : null
   }
 
-  /** 开放 API 应用有效性：查无 / 已停用 / 已软删一律拒绝（签名层已拦，服务层防御性兜底） */
-  private async getEnabledApp(appKey: string): Promise<AppEntity> {
-    const app = await this.appRepository.findOne({ where: { appKey } })
-    if (!app) {
-      throw businessError(AppcenterErrorCode.APP_KEY_INVALID.message, {
-        code: AppcenterErrorCode.APP_KEY_INVALID,
-      })
-    }
-    if (app.status !== 'enabled') {
-      throw businessError(AppcenterErrorCode.APP_DISABLED.message, {
-        code: AppcenterErrorCode.APP_DISABLED,
-      })
-    }
-    return app
-  }
-
   /** 昵称兜底生成：「用户」+ 3 字节随机 hex（统一认证设计 §2.1） */
   private generateNickname(): string {
     return `用户${randomBytes(3).toString('hex')}`
@@ -441,7 +388,6 @@ export class MemberAuthService {
   private recordLoginLog(
     logType: number,
     memberId: string | null,
-    appKey: string,
     dto: { type: string, identifier: string },
     client: ClientInfo,
     errorCode?: ErrorCode,
@@ -449,7 +395,6 @@ export class MemberAuthService {
     try {
       const entity = new MemberLoginLogEntity()
       entity.memberId = memberId
-      entity.appKey = appKey
       entity.credentialType = dto.type
       entity.identifier = dto.identifier
       entity.logType = logType
@@ -468,7 +413,6 @@ export class MemberAuthService {
   /** 发码行为留痕（log_type=30）：scene 存 resultMsg 供风控检索（认证方式扩展设计 §3.3） */
   private recordCodeSendLog(
     dto: SendCodeDto,
-    appKey: string,
     client: ClientInfo,
     resultCode: number,
     resultMsg: string | null,
@@ -476,7 +420,6 @@ export class MemberAuthService {
     try {
       const entity = new MemberLoginLogEntity()
       entity.memberId = null
-      entity.appKey = appKey
       entity.credentialType = dto.type
       entity.identifier = dto.identifier
       entity.logType = MEMBER_LOG_TYPE_CODE_SEND
@@ -493,11 +436,10 @@ export class MemberAuthService {
   }
 
   /** 登出日志（标识与凭证类型不适用，占位空串） */
-  private recordLogoutLog(memberId: string, appKey: string, client: ClientInfo): void {
+  private recordLogoutLog(memberId: string, client: ClientInfo): void {
     try {
       const entity = new MemberLoginLogEntity()
       entity.memberId = memberId
-      entity.appKey = appKey
       entity.credentialType = ''
       entity.identifier = ''
       entity.logType = MEMBER_LOG_TYPE_LOGOUT

@@ -1,5 +1,5 @@
 #!/bin/sh
-# n-1 容器入口：等待数据库就绪 → 执行迁移（ADR-005）→ 拉起 nginx 与 NestJS
+# KeyRelay 容器入口：等待数据库就绪 → 执行迁移（ADR-005）→ 拉起 nginx 与 NestJS
 set -e
 
 # 数据库探测：pg 客户端直连验证（DB_* 由 compose env_file 注入）

@@ -1,6 +1,7 @@
-// Playwright 浏览器端到端测试配置：条件双 webServer（前端 5180 + 后端 3000）。
+// Playwright 浏览器端到端测试配置：条件 webServer（运营站 web 5180 + 后端 3000 + 门户 portal 5181）。
 // 后端是否自动拉起由 detect-backend.mjs 同步探测决定（3000 已有服务则复用、数据库可达才拉起）；
-// 无库环境不注册后端 webServer，依赖后端就绪的全链路用例在各自 beforeEach 中探测失败即整组跳过。
+// 无库环境不注册后端 webServer，依赖后端就绪的全链路用例在各自 beforeEach 中探测失败即整组跳过；
+// portal 为纯前端占位骨架不依赖后端，无条件拉起（门户冒烟用例在任何环境都可跑）。
 // 浏览器复用本机已安装的 Chrome / Edge（channel 方式，无需下载 chromium）：
 //   默认 chrome；E2E_BROWSER=msedge 切换 Edge；E2E_BROWSER=chromium 使用 Playwright 自带内核
 //   （该模式需先执行 pnpm --filter e2e exec playwright install chromium）
@@ -46,33 +47,34 @@ export default defineConfig({
       },
     },
   ],
-  webServer: backendAvailable
-    ? [
-        {
-          // 后端一次性启动（非 watch）；健康探测 /api/health，本地已启动则直接复用
-          command: 'pnpm --filter server run start',
-          url: 'http://localhost:3000/api/health',
-          reuseExistingServer: true,
-          cwd: '..',
-          timeout: 120_000,
-        },
-        {
-          // 在仓库根目录执行，拉起 web 开发服务器；本地已启动则直接复用
-          command: 'pnpm --filter web run dev',
-          url: 'http://localhost:5180',
-          reuseExistingServer: true,
-          cwd: '..',
-          timeout: 60_000,
-        },
-      ]
-    : [
-        {
-          // 无库环境兜底：仅前端（全链路用例由测试内探测自动跳过）
-          command: 'pnpm --filter web run dev',
-          url: 'http://localhost:5180',
-          reuseExistingServer: true,
-          cwd: '..',
-          timeout: 60_000,
-        },
-      ],
+  webServer: [
+    ...(backendAvailable
+      ? [
+          {
+            // 后端一次性启动（非 watch）；健康探测 /api/health，本地已启动则直接复用
+            command: 'pnpm --filter server run start',
+            url: 'http://localhost:3000/api/health',
+            reuseExistingServer: true,
+            cwd: '..',
+            timeout: 120_000,
+          },
+        ]
+      : []),
+    {
+      // 在仓库根目录执行，拉起 web 运营站开发服务器；本地已启动则直接复用
+      command: 'pnpm --filter web run dev',
+      url: 'http://localhost:5180',
+      reuseExistingServer: true,
+      cwd: '..',
+      timeout: 60_000,
+    },
+    {
+      // portal 商城门户（base /portal/，端口 5181）：纯前端骨架，不依赖后端
+      command: 'pnpm --filter portal run dev',
+      url: 'http://localhost:5181/portal/',
+      reuseExistingServer: true,
+      cwd: '..',
+      timeout: 60_000,
+    },
+  ],
 })

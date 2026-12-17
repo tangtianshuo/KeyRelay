@@ -55,14 +55,6 @@ export default () => ({
     // 窗口长度（毫秒），默认 1 分钟
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS ?? String(60 * 1000), 10),
   },
-  analytics: {
-    // 活跃度日表保留月数（AT14 / Q2）：每日清理任务删除超期行，设备表长期保留
-    retentionMonths: parseInt(process.env.ANALYTICS_RETENTION_MONTHS ?? '24', 10),
-  },
-  skill: {
-    // 发版 skill 分发产物目录（构建时生成到 server/dist/skill/apphub-release；缺省按 dist 结构定位）
-    distDir: process.env.SKILL_DIST_DIR ?? '',
-  },
   aliyun: {
     // 全局阿里云 AccessKey（整个应用唯一一组 AK）：OSS 与短信通道共用同一 RAM 子账号，
     // 子账号需同时授予 OSS 相关与短信发送（sms:SendSms）权限
@@ -83,60 +75,14 @@ export default () => ({
     password: process.env.MAIL_PASS ?? '',
     from: process.env.MAIL_FROM ?? '',
   },
-  pay: {
-    // 在线支付渠道（M5，见 docs/应用管理平台/在线支付渠道接入附录.md §7）：按渠道独立判定齐备态（P10）；
-    // 生产两渠道全未配或部分填写均启动 fail-fast，非生产未配渠道降级 Mock（PY16）
-    wechat: {
-      appId: process.env.WECHAT_PAY_APP_ID ?? '',
-      mchId: process.env.WECHAT_PAY_MCH_ID ?? '',
-      // 商户 API 证书序列号与私钥（签名用；证书公钥由私钥推导，无需单独配置）
-      certSerial: process.env.WECHAT_PAY_CERT_SERIAL ?? '',
-      privateKeyPath: process.env.WECHAT_PAY_PRIVATE_KEY_PATH ?? '',
-      // APIv3 密钥：回调解密与平台证书下载（无条件必配）
-      apiv3Key: process.env.WECHAT_PAY_APIV3_KEY ?? '',
-      // 公钥模式（2024 后新商户，P6）：两项配齐则回调验签用微信支付公钥（注入 SDK 证书表），
-      // 不配则平台证书模式（验签时 SDK 按需自动拉取平台证书）
-      publicKeySerial: process.env.WECHAT_PAY_PUBLIC_KEY_SERIAL ?? '',
-      publicKeyPath: process.env.WECHAT_PAY_PUBLIC_KEY_PATH ?? '',
-    },
-    alipay: {
-      appId: process.env.ALIPAY_APP_ID ?? '',
-      // 应用私钥（签名）与支付宝公钥（异步通知验签）
-      privateKeyPath: process.env.ALIPAY_PRIVATE_KEY_PATH ?? '',
-      publicKeyPath: process.env.ALIPAY_PUBLIC_KEY_PATH ?? '',
-      gateway: process.env.ALIPAY_GATEWAY ?? 'https://openapi.alipay.com/gateway.do',
-    },
-    // 回调公网地址（P7 可选）：配置则预下单显式传 notify_url；未配置不传，回落渠道控制台默认
-    publicBaseUrl: process.env.PAY_PUBLIC_BASE_URL ?? '',
-  },
-  oss: {
-    // 阿里云 OSS 对象存储（应用安装包分发，见 docs/应用管理平台/应用与版本管理设计.md §2.5）
-    // AK 经顶层 aliyun 段注入（全局共用，不在本段重复配置）；
-    // region + bucket + aliyun AK 齐备视为 OSS 已配置（未配置时服务正常启动，存储接口统一抛存储未配置错误）；
-    // 后两项 STS 仅直传凭证签发用，缺失时上传凭证接口单独拒绝
-    region: process.env.OSS_REGION ?? '',
-    bucket: process.env.OSS_BUCKET ?? '',
-    // STS 直传凭证签发用 RAM 角色与会话名（角色策略授 packages/* 与 icons/* PutObject）
-    stsRoleArn: process.env.STS_ROLE_ARN ?? '',
-    stsSessionName: process.env.STS_SESSION_NAME ?? 'apphub-upload',
-  },
-  r2: {
-    // Cloudflare R2（S3 兼容对象存储，配置后优先于阿里云 OSS 启用）
-    accountId: process.env.R2_ACCOUNT_ID ?? '',
-    endpoint: process.env.R2_ENDPOINT ?? '',
-    bucket: process.env.R2_BUCKET ?? '',
-    accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',
-    publicBaseUrl: process.env.R2_PUBLIC_BASE_URL ?? '',
-  },
   database: {
     // 数据库类型：默认 postgres（首选），经 DB_TYPE 按项目需要切换（仅承诺主流数据库，不做国产适配）
     type: (process.env.DB_TYPE ?? 'postgres') as DataSourceOptions['type'],
     host: process.env.DB_HOST ?? 'localhost',
     port: parseInt(process.env.DB_PORT ?? '5432', 10),
-    username: process.env.DB_USERNAME ?? 'postgres',
-    password: process.env.DB_PASSWORD ?? 'postgres',
-    database: process.env.DB_DATABASE ?? 'apphub',
+    username: process.env.DB_USERNAME ?? 'keyrelay',
+    password: process.env.DB_PASSWORD ?? 'keyrelay@2026',
+    database: process.env.DB_DATABASE ?? 'keyrelay',
     synchronize: process.env.DB_SYNC === 'true',
   },
 })

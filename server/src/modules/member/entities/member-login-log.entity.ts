@@ -10,7 +10,6 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 
 @Entity('member_login_log')
 @Index('idx_member_login_log_member', ['memberId'])
 @Index('idx_member_login_log_time', ['loginTime'])
-@Index('idx_member_login_log_app_key', ['appKey'])
 export class MemberLoginLogEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string
@@ -18,10 +17,6 @@ export class MemberLoginLogEntity {
   /** 会员 id（登录失败且无法确定归属时为 null） */
   @Column({ type: 'uuid', nullable: true })
   memberId: string | null
-
-  /** 来源应用 AppKey */
-  @Column({ type: 'varchar', length: 32 })
-  appKey: string
 
   /** 凭证类型（常量见 member.constants.ts） */
   @Column({ type: 'varchar', length: 16 })

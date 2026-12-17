@@ -6,7 +6,7 @@
  */
 import { Injectable } from '@nestjs/common'
 
-/** 调用方策略信息（appcenter 注入的实现查 app 表返回 client_type） */
+/** 调用方策略信息（业务模块注入的实现返回调用方维度） */
 export interface RateLimitPolicy {
   /** 调用方类型：confidential（机密客户端）/ public（公开客户端，限流阈值减半） */
   clientType: string
@@ -14,7 +14,7 @@ export interface RateLimitPolicy {
 
 /**
  * 策略解析器：按 AppKey 返回调用方策略，返回 null 表示应用不存在（按默认阈值处理）。
- * 由业务模块（appcenter）在启动期注入，common 不反向依赖业务模块。
+ * 由业务模块在启动期注入，common 不反向依赖业务模块。
  */
 export type RateLimitPolicyResolver = (appKey: string) => Promise<RateLimitPolicy | null>
 

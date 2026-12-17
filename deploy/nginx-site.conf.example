@@ -1,5 +1,5 @@
-# apphub 服务器全局 nginx 站点配置示例（发布包直部署方案）
-# 拷入 /etc/nginx/conf.d/apphub.conf（或 sites-enabled/ 后按发行版习惯软链），改 server_name 后 nginx -t && nginx -s reload
+# KeyRelay 服务器全局 nginx 站点配置示例（发布包直部署方案）
+# 拷入 /etc/nginx/conf.d/keyrelay.conf（或 sites-enabled/ 后按发行版习惯软链），改 server_name 后 nginx -t && nginx -s reload
 # HTTPS：按需补 443 监听与证书；CSP / HSTS 等安全头由本层统一注入（见 docs/架构设计.md）
 # Docker 方案的站点配置见同目录 nginx-gateway.conf.example（纯转发到容器 8080）
 server {
@@ -8,7 +8,7 @@ server {
     server_name your-domain.example.com;
 
     # 前端静态资源（发布包 web-dist 覆盖目录）
-    root /opt/apphub/web-dist;
+    root /opt/keyrelay/web-dist;
     index index.html;
 
     client_max_body_size 20m;
@@ -28,6 +28,13 @@ server {
     # 入口页不缓存，保证发版后拿到最新 hash 引用
     location = /index.html {
         add_header Cache-Control "no-cache";
+    }
+
+    # 商城门户（portal，base /portal/ 子路径）：静态资源与 SPA history 回退
+    location /portal/ {
+        alias /opt/keyrelay/portal-dist/;
+        index index.html;
+        try_files $uri $uri/ /portal/index.html;
     }
 
     # 业务接口与 Swagger 反代到本机 NestJS（后端全局前缀 /api，无需 rewrite）

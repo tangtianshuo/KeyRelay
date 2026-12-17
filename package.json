@@ -1,8 +1,8 @@
 {
-  "name": "apphub",
+  "name": "keyrelay",
   "version": "0.1.0",
   "private": true,
-  "description": "apphub —— 应用管理平台（多应用更新检测 / 统一认证授权 / 订阅管理），基于企业级全栈底座（Monorepo）",
+  "description": "KeyRelay —— 虚拟密钥商城（成品卡密浏览购买取码售后），pnpm 单仓库：server 后端 / web 运营站 / portal 商城门户 / e2e 浏览器验收",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -11,11 +11,10 @@
     "dev:server": "pnpm --filter server run dev",
     "dev:web": "pnpm --filter web run dev",
     "build": "pnpm -r run build",
-    "test": "pnpm --filter server run test && pnpm --filter web run test",
-    "test:skill": "node --test skills/apphub-release/scripts/oss-multipart.test.mjs",
+    "test": "pnpm --filter server run test && pnpm --filter web run test && pnpm --filter portal run test",
     "test:e2e": "pnpm --filter server run test:e2e",
     "test:e2e:web": "pnpm --filter e2e run test",
-    "check": "pnpm lint && pnpm type-check && pnpm test && pnpm test:skill && pnpm test:e2e",
+    "check": "pnpm lint && pnpm type-check && pnpm test && pnpm test:e2e",
     "lint": "pnpm -r run lint",
     "type-check": "pnpm -r run type-check",
     "prepare": "lefthook install"

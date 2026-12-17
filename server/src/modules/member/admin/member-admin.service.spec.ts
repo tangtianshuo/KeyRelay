@@ -15,7 +15,6 @@ const member = {
   nickname: '测试会员',
   avatarUrl: null,
   status: MEMBER_STATUS.ACTIVE,
-  registeredAppId: null,
   lastLoginAt: null,
   createTime: new Date('2026-10-17T08:00:00Z'),
 } as MemberEntity

@@ -1,9 +1,9 @@
-# apphub 单镜像运行编排（Docker 备选方案，放服务器 /opt/apphub/，与 server.env 同目录）
-# 镜像由部署脚本 deploy.sh 加载（apphub:latest），首次初始化见 docs/指南/Docker打包与部署指南.md
+# KeyRelay 单镜像运行编排（Docker 备选方案，放服务器 /opt/keyrelay/，与 server.env 同目录）
+# 镜像由部署脚本 deploy.sh 加载（keyrelay:latest），首次初始化见 docs/指南/Docker打包与部署指南.md
 services:
-  apphub:
-    image: apphub:latest
-    container_name: apphub
+  keyrelay:
+    image: keyrelay:latest
+    container_name: keyrelay
     restart: unless-stopped
     ports:
       # 仅本机监听，由服务器全局 nginx 转发进入
@@ -14,7 +14,7 @@ services:
     volumes:
       # 支付商户 PEM 证书（M5 渠道资质就绪后启用）：挂载为容器内同路径，
       # server.env 的 *_PRIVATE_KEY_PATH / *_PUBLIC_KEY_PATH 与主方案（发布包直部署）共用服务器路径
-      - ./pay-certs:/opt/apphub/pay-certs
+      - ./certs:/opt/keyrelay/certs
     extra_hosts:
       # 数据库与本机同机时，DB_HOST 可填 host.docker.internal
       - "host.docker.internal:host-gateway"

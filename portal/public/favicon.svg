@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <!--
+    KeyRelay 门户 favicon：圆角方块 + 钥匙轮廓的简化图形，青碧色调与门户 --portal-* 主色一致
+    M0 占位图形，品牌图形正式定稿后随品牌化设计替换
+  -->
+  <rect x="4" y="4" width="72" height="72" rx="18" fill="#0e7c6b" />
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none">
+    <circle cx="34" cy="34" r="12" />
+    <path d="M43 43 L58 58" />
+    <path d="M50 51 L57 44" />
+    <path d="M44 57 L51 50" />
+  </g>
+</svg>

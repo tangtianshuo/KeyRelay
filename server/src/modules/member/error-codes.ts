@@ -46,8 +46,6 @@ export const MemberErrorCode = {
   LOGIN_LOCKED: new ErrorCode(400300002, '登录尝试次数过多，请稍后再试'),
   /** refresh token 无效或已过期 */
   REFRESH_TOKEN_INVALID: new ErrorCode(400300003, '登录状态已失效，请重新登录'),
-  /** 令牌与应用不匹配（appKey 校验失败，D19） */
-  TOKEN_APP_MISMATCH: new ErrorCode(400300004, '令牌与应用不匹配'),
   /** access token 无效或已过期 */
   ACCESS_TOKEN_INVALID: new ErrorCode(400300005, '访问令牌无效或已过期，请重新登录'),
 } as const

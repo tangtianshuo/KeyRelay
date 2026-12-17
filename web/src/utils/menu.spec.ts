@@ -12,12 +12,12 @@ describe('路由树转菜单树', () => {
         meta: { title: '首页', icon: 'home' },
       },
       {
-        path: 'demo',
-        meta: { title: '开发示例', icon: 'demo' },
+        path: 'example',
+        meta: { title: '示例分组', icon: 'example' },
         children: [
           {
-            path: 'product',
-            meta: { title: '商品管理', icon: 'product' },
+            path: 'page',
+            meta: { title: '示例页', icon: 'page' },
           },
         ],
       },
@@ -28,7 +28,7 @@ describe('路由树转菜单树', () => {
     expect(tree).toHaveLength(2)
     expect(tree[0]).toMatchObject({ path: '/home', title: '首页', icon: 'home' })
     expect(tree[1].children).toHaveLength(1)
-    expect(tree[1].children[0].path).toBe('/demo/product')
+    expect(tree[1].children[0].path).toBe('/example/page')
   })
 
   it('hidden 路由不进菜单（刷新中转等隐藏子页）', () => {
@@ -60,9 +60,9 @@ describe('分组默认展开', () => {
   const routes = [
     { path: 'home', meta: { title: '工作台' } },
     {
-      path: 'appcenter',
-      meta: { title: '应用中心' },
-      children: [{ path: 'app', meta: { title: '应用管理' } }],
+      path: 'biz',
+      meta: { title: '业务中心' },
+      children: [{ path: 'thing', meta: { title: '业务管理' } }],
     },
     {
       path: 'system',
@@ -80,8 +80,8 @@ describe('分组默认展开', () => {
   it('未标注默认收起的组展开，标注的组收起；叶子节点不进展开集', () => {
     const opened = collectDefaultOpened(buildMenuTree(routes))
 
-    // 应用中心默认展开；系统管理折叠但其内部嵌套分组仍按自身标记默认展开
-    expect(opened).toEqual(['/appcenter', '/system/nested'])
+    // 业务中心默认展开；系统管理折叠但其内部嵌套分组仍按自身标记默认展开
+    expect(opened).toEqual(['/biz', '/system/nested'])
   })
 
   it('仅有叶子节点的菜单不产生展开项', () => {
@@ -102,7 +102,7 @@ describe('菜单权限过滤', () => {
         { path: 'role', meta: { title: '角色管理', permission: 'system:role:query' } },
       ],
     },
-    { path: 'demo', meta: { title: '开发示例' } },
+    { path: 'example', meta: { title: '示例页' } },
   ] as unknown as RouteRecordRaw[]
 
   it('无权限要求的节点保留；有权限要求且无权的节点整棵剔除', () => {
@@ -110,7 +110,7 @@ describe('菜单权限过滤', () => {
     const denyAll = (permission?: string) => permission === undefined
     const tree = buildMenuTree(routes, '/', denyAll)
 
-    expect(tree.map(node => node.path)).toEqual(['/home', '/demo'])
+    expect(tree.map(node => node.path)).toEqual(['/home', '/example'])
   })
 
   it('子级权限不足时仅剔除该子级（父级有要求且通过则保留）', () => {

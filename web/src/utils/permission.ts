@@ -26,14 +26,6 @@ const DOMAIN_LABELS: Record<string, string> = {
   post: '岗位管理',
   'operate-log': '操作日志',
   'login-log': '登录日志',
-  app: '应用管理',
-  channel: '更新通道',
-  version: '版本管理',
-  member: '会员管理',
-  credential: '会员凭证',
-  overview: '运营工作台',
-  activity: '活跃度统计',
-  product: '商品管理',
 }
 
 /** 按权限串域段分组（code 形如 system:user:query，第二段为域） */

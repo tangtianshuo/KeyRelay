@@ -7,7 +7,7 @@
 <template>
   <div class="apphub-logo">
     <BrandMark class="apphub-logo-mark" />
-    <span class="apphub-logo-title">应用管理平台</span>
+    <span class="apphub-logo-title">KeyRelay 运营站</span>
   </div>
 </template>
 

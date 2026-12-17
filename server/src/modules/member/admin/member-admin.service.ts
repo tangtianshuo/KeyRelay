@@ -181,7 +181,6 @@ export class MemberAdminService {
       status: member.status,
       phone: contact.phone,
       email: contact.email,
-      registeredAppId: member.registeredAppId,
       lastLoginAt: member.lastLoginAt,
       createTime: member.createTime,
     }

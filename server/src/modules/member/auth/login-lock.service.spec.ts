@@ -39,25 +39,25 @@ function makeService(initial?: Partial<MemberLoginLockEntity> | null) {
 describe('LoginLockService', () => {
   it('未锁定 / 无记录时 getLockedUntil 应返回 null', async () => {
     const none = makeService(null)
-    await expect(none.service.getLockedUntil('ah_app000000000001', 'password', 'user01')).resolves.toBeNull()
+    await expect(none.service.getLockedUntil('password', 'user01')).resolves.toBeNull()
     const counting = makeService({ failCount: 2, lockedUntil: null, lastFailAt: new Date() })
-    await expect(counting.service.getLockedUntil('ah_app000000000001', 'password', 'user01')).resolves.toBeNull()
+    await expect(counting.service.getLockedUntil('password', 'user01')).resolves.toBeNull()
   })
 
   it('锁定中的 getLockedUntil 应返回截止时间', async () => {
     const until = new Date(Date.now() + 60_000)
     const { service } = makeService({ failCount: 5, lockedUntil: until, lastFailAt: new Date() })
-    await expect(service.getLockedUntil('ah_app000000000001', 'password', 'user01')).resolves.toEqual(until)
+    await expect(service.getLockedUntil('password', 'user01')).resolves.toEqual(until)
   })
 
   it('锁定已过期视同未锁定（惩罚结束，不叠加历史）', async () => {
     const { service } = makeService({ failCount: 5, lockedUntil: new Date(Date.now() - 1000), lastFailAt: new Date() })
-    await expect(service.getLockedUntil('ah_app000000000001', 'password', 'user01')).resolves.toBeNull()
+    await expect(service.getLockedUntil('password', 'user01')).resolves.toBeNull()
   })
 
   it('达到阈值（连续 5 次）应写入锁定截止时间（15 分钟）', async () => {
     const { service, repository } = makeService({ failCount: LOGIN_LOCK_MAX_FAILURES - 1, lastFailAt: new Date() })
-    await service.recordFailure('ah_app000000000001', 'password', 'user01')
+    await service.recordFailure('password', 'user01')
     const updateCalls = repository.update.mock.calls as unknown as [unknown, Partial<MemberLoginLockEntity>][]
     const lockCall = updateCalls.find(([, changes]) => changes.lockedUntil !== undefined)
     expect(lockCall).toBeDefined()
@@ -69,14 +69,14 @@ describe('LoginLockService', () => {
 
   it('计数累计应逐次 +1，未达阈值不锁定', async () => {
     const { service, repository } = makeService({ failCount: 1, lastFailAt: new Date() })
-    await service.recordFailure('ah_app000000000001', 'password', 'user01')
+    await service.recordFailure('password', 'user01')
     const updateCalls = repository.update.mock.calls as unknown as [unknown, Partial<MemberLoginLockEntity>][]
     expect(updateCalls.some(([, changes]) => changes.failCount === 2 && changes.lockedUntil === undefined)).toBe(true)
   })
 
   it('无记录的首次失败应插入计数 1', async () => {
     const { service, repository } = makeService(null)
-    await service.recordFailure('ah_app000000000001', 'password', 'user01')
+    await service.recordFailure('password', 'user01')
     expect(repository.insertCalls[0]).toMatchObject({ failCount: 1 })
   })
 
@@ -91,15 +91,14 @@ describe('LoginLockService', () => {
     const increment = jest.fn(() => Promise.resolve())
     ;(repository as unknown as { increment: unknown }).increment = increment
     const service = new LoginLockService(repository as never)
-    await service.recordFailure('ah_app000000000001', 'password', 'user01')
+    await service.recordFailure('password', 'user01')
     expect(increment).toHaveBeenCalled()
   })
 
   it('成功登录应删除计数行（清零契约）', async () => {
     const { service, repository } = makeService({ failCount: 4, lastFailAt: new Date() })
-    await service.recordSuccess('ah_app000000000001', 'password', 'user01')
+    await service.recordSuccess('password', 'user01')
     expect(repository.delete).toHaveBeenCalledWith({
-      appKey: 'ah_app000000000001',
       credentialType: 'password',
       identifier: 'user01',
     })

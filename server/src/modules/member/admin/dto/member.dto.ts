@@ -4,8 +4,8 @@
  *
  * 描述: 会员管理端 DTO：分页 / 详情（凭证清单脱敏）/ 重置密码出参（统一认证设计 §3.4）
  */
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
+import { ApiPropertyOptional } from '@nestjs/swagger'
+import { IsOptional, IsString, MaxLength } from 'class-validator'
 
 import { PageParamDto } from '../../../../common/dto/page.dto'
 
@@ -39,7 +39,6 @@ export interface MemberVo {
   phone: string | null
   /** 邮箱（脱敏，无邮箱凭证为 null） */
   email: string | null
-  registeredAppId: string | null
   lastLoginAt: Date | null
   createTime: Date
 }
@@ -52,11 +51,4 @@ export interface MemberDetailVo extends MemberVo {
 /** 重置密码出参（新密码明文仅此一次返回） */
 export interface ResetPasswordVo {
   password: string
-}
-
-/** 待对账充值处理入参：credited 表示运营确认已到账，retry 表示确认未到账并允许重试 */
-export class ReconcileCreditDto {
-  @ApiProperty({ description: '处理结果：credited 确认已到账 / retry 允许重试', enum: ['credited', 'retry'] })
-  @IsIn(['credited', 'retry'])
-  result: 'credited' | 'retry'
 }

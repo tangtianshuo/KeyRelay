@@ -8,17 +8,13 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm'
 
 @Entity('member_login_lock')
-// 锁定维度 (app_key, credential_type, identifier) 唯一（主张 I4）
-@Index('uk_member_login_lock_dimension', ['appKey', 'credentialType', 'identifier'], { unique: true })
-// 工作台「被锁定会员」计数（M7 设计 §5.4；本表无软删语义，普通索引）
+// 锁定维度 (credential_type, identifier) 唯一（平台级防爆破，无应用维度）
+@Index('uk_member_login_lock_dimension', ['credentialType', 'identifier'], { unique: true })
+// 「被锁定标识」计数扫描（本表无软删语义，普通索引）
 @Index('idx_member_login_lock_locked_until', ['lockedUntil'])
 export class MemberLoginLockEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string
-
-  /** 应用维度 */
-  @Column({ type: 'varchar', length: 32 })
-  appKey: string
 
   /** 凭证类型维度 */
   @Column({ type: 'varchar', length: 16 })

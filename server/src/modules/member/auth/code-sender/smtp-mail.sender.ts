@@ -47,7 +47,7 @@ export class SmtpMailSender implements CodeSender {
     await this.transporter.sendMail({
       from: this.from,
       to: identifier,
-      subject: 'apphub 登录验证码',
+      subject: 'KeyRelay 登录验证码',
       text: `您的验证码是 ${code}，${minutes} 分钟内有效。若非本人操作，请忽略本邮件。`,
       html: `<p>您的验证码：<b style="font-size:20px;letter-spacing:4px">${code}</b></p><p>${minutes} 分钟内有效，若非本人操作请忽略本邮件。</p>`,
     })

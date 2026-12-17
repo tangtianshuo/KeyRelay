@@ -5,27 +5,16 @@
  * 描述: 菜单图标语义名 → Element Plus 图标组件映射（路由 meta.icon 的值为语义名，未命中兜底 Menu）
  */
 import {
-  Avatar,
-  Box,
-  Calendar,
   Collection,
-  DataLine,
   Document,
-  Goods,
-  Grid,
   HomeFilled,
   Key,
   Menu,
-  Monitor,
   Odometer,
   OfficeBuilding,
-  PriceTag,
   Setting,
   Suitcase,
-  Ticket,
-  Tickets,
   Tools,
-  TrendCharts,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
@@ -44,19 +33,6 @@ const ICON_MAP: Record<string, Component> = {
   config: Tools,
   'operate-log': Document,
   'login-log': Key,
-  online: Monitor,
-  appcenter: Box,
-  app: Grid,
-  analytics: TrendCharts,
-  'analytics-activity': DataLine,
-  member: Avatar,
-  'member-list': UserFilled,
-  subscription: Ticket,
-  'subscription-plan': PriceTag,
-  'subscription-order': Tickets,
-  'subscription-sub': Calendar,
-  demo: Collection,
-  product: Goods,
 }
 
 export function resolveMenuIcon(icon: string | null | undefined): Component {

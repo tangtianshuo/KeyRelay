@@ -2,9 +2,9 @@
  * 作者: Harley-xk
  * 创建: 2026-10-17
  *
- * 描述: 终端用户模块：会员 / 凭证 / 双令牌 / 登录日志与锁定（M2 密码先行）、开放 API 与管理端接口
+ * 描述: 会员模块：会员 / 凭证 / 双令牌 / 登录日志与锁定、门户注册登录接口与管理端接口
  */
-import { forwardRef, Logger, Module, OnModuleInit } from '@nestjs/common'
+import { Logger, Module, OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { JwtService } from '@nestjs/jwt'
 import { TypeOrmModule } from '@nestjs/typeorm'
@@ -20,14 +20,9 @@ import { isMailConfigured, MailChannelConfig, SmtpMailSender } from './auth/code
 import { LoginLockService } from './auth/login-lock.service'
 import { MemberAuthGuard } from './auth/member-auth.guard'
 import { MemberAuthService } from './auth/member-auth.service'
-import { MemberIdentityAdapter } from './auth/member-identity.adapter'
 import { MemberLoginLogService } from './auth/member-login-log.service'
 import { MEMBER_JWT, MemberTokenService } from './auth/member-token.service'
-import { NovaDwgService } from './auth/nova-dwg.service'
-import { NovaNewApiModule } from './auth/nova-new-api.module'
-import { NovaController } from './auth/nova.controller'
 import { OpenMemberAuthController } from './auth/open-member-auth.controller'
-import { OpenMemberTokenController } from './auth/open-member-token.controller'
 import { MemberCredentialEntity } from './entities/member-credential.entity'
 import { MemberLoginLockEntity } from './entities/member-login-lock.entity'
 import { MemberLoginLogEntity } from './entities/member-login-log.entity'
@@ -35,46 +30,33 @@ import { MemberRefreshTokenEntity } from './entities/member-refresh-token.entity
 import { MemberEntity } from './entities/member.entity'
 import { MEMBER_MODULE_NAME, MEMBER_PERMISSIONS } from './permissions'
 import { DEFAULT_MEMBER_JWT_SECRET } from '../../config/configuration'
-import { MemberIdentityPortsModule, MemberIdentityRegistry } from '../analytics/ports/member-identity.port'
-import { AppEntity } from '../appcenter/entities/app.entity'
-import { SubscriptionModule } from '../subscription/subscription.module'
 import { PermissionRegistry } from '../system/permissions'
 
 @Module({
   imports: [
-    NovaNewApiModule,
-    // 会员身份端口注册表（analytics 定义、member 注册实现）：上报链路可选校验会员态
-    MemberIdentityPortsModule,
-    // SubscriptionModule 提供 introspect 订阅段真值；M5 起 subscription 开放下单端点需要
-    // MemberAuthGuard（下方 exports 导出）——两模块领域互依，双向 forwardRef 解环
-    forwardRef(() => SubscriptionModule),
-    // AppEntity 供开放 API 链路解析应用（appKey → 应用 / 有效性），与 appcenter 共享仓储
     TypeOrmModule.forFeature([
       MemberEntity,
       MemberCredentialEntity,
       MemberRefreshTokenEntity,
       MemberLoginLogEntity,
       MemberLoginLockEntity,
-      AppEntity,
     ]),
   ],
-  controllers: [OpenMemberAuthController, OpenMemberTokenController, MemberController, NovaController],
+  controllers: [OpenMemberAuthController, MemberController],
   providers: [
     MemberAuthService,
     MemberAdminService,
     LoginLockService,
     MemberLoginLogService,
     MemberAuthGuard,
-    MemberIdentityAdapter,
     MemberTokenService,
     CaptchaService,
-    NovaDwgService,
     {
       // 短信通道按配置装配（认证方式扩展设计 §3.2）：真实通道 / log 降级（非生产缺配时）
       provide: SMS_CODE_SENDER,
       inject: [ConfigService],
       useFactory: (configService: ConfigService): CodeSender => {
-        // AK 复用全局 aliyun 段（与 OSS 共用同一 RAM 子账号），sms 段仅持有签名与模板
+        // AK 复用全局 aliyun 段，sms 段仅持有签名与模板
         const smsConfig: SmsChannelConfig = {
           accessKeyId: configService.get<string>('aliyun.accessKeyId') ?? '',
           accessKeySecret: configService.get<string>('aliyun.accessKeySecret') ?? '',
@@ -117,7 +99,7 @@ import { PermissionRegistry } from '../system/permissions'
         }),
     },
   ],
-  // MemberAuthGuard 与 MemberTokenService 供 subscription / marketplace 开放端点用户态鉴权
+  // MemberAuthGuard 与 MemberTokenService 供商城用户态接口跨模块挂载
   exports: [MemberAuthGuard, MemberTokenService],
 })
 export class MemberModule implements OnModuleInit {
@@ -126,15 +108,11 @@ export class MemberModule implements OnModuleInit {
   constructor(
     private readonly configService: ConfigService,
     private readonly permissionRegistry: PermissionRegistry,
-    private readonly memberIdentityRegistry: MemberIdentityRegistry,
-    private readonly memberIdentityAdapter: MemberIdentityAdapter,
   ) {}
 
-  /** 启动期接入权限注册表 + 会员身份端口 + 生产密钥与验证码通道 fail-fast（首段不符 / 串冲突 / 密钥或通道缺配即拒绝启动） */
+  /** 启动期接入权限注册表 + 生产密钥与验证码通道 fail-fast（首段不符 / 串冲突 / 密钥或通道缺配即拒绝启动） */
   onModuleInit(): void {
     this.permissionRegistry.registerModule({ module: MEMBER_MODULE_NAME, points: MEMBER_PERMISSIONS })
-    // analytics 活跃上报的可选会员态校验（端口由 analytics 定义，member 提供实现，设计 §7.2）
-    this.memberIdentityRegistry.register(this.memberIdentityAdapter)
     if (this.configService.get<string>('env') !== 'production') {
       return
     }
@@ -144,9 +122,8 @@ export class MemberModule implements OnModuleInit {
       throw new Error('MEMBER_JWT_SECRET 未配置为生产独立密钥，服务拒绝启动')
     }
     // 验证码通道生产 fail-fast（C7）：配置缺失即拒绝启动，不允许生产环境静默走 log 降级；
-    // ALLOW_CHANNEL_FALLBACK 显式豁免（上线批次 DEP-5）：资质报备未齐的窗口期降级 log 运行
+    // ALLOW_CHANNEL_FALLBACK 显式豁免：资质报备未齐的窗口期降级 log 运行
     const allowFallback = this.configService.get<boolean>('channelFallback') === true
-    // AK 复用全局 aliyun 段（与 OSS 共用同一 RAM 子账号），sms 段仅持有签名与模板
     const smsConfig: SmsChannelConfig = {
       accessKeyId: this.configService.get<string>('aliyun.accessKeyId') ?? '',
       accessKeySecret: this.configService.get<string>('aliyun.accessKeySecret') ?? '',

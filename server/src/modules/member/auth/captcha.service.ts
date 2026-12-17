@@ -3,7 +3,7 @@
  * 创建: 2026-10-17
  *
  * 描述: 验证码域（内存）：生成 / 频控（60s 重发间隔 + 自然日限额）/ 单次作废校验（认证方式扩展设计 §3.1）。
- * key 按 identifier 全局（不含 appKey，C10）；发送成功才落存（C9），重启全丢由用户重发兜底（单实例前提）
+ * key 按 identifier 全局；发送成功才落存（C9），重启全丢由用户重发兜底（单实例前提）
  */
 import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common'
 import { randomInt } from 'node:crypto'

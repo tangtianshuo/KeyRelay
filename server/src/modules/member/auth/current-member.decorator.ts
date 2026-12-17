@@ -13,8 +13,6 @@ export const REQUEST_MEMBER_KEY = 'member:current'
 /** 会员身份（令牌校验通过后可用的最小信息集） */
 export interface AuthMember {
   id: string
-  /** 令牌绑定的应用 AppKey（D19） */
-  appKey: string
   refreshTokenHash?: string
 }
 

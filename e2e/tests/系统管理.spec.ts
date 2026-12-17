@@ -15,7 +15,7 @@ function primaryButton(scope: import('@playwright/test').Locator, name: string) 
 }
 
 // 角色表新增「数据范围」列后总宽超出 1280：加宽视口，避免 vxe 把 fixed 操作列拆成独立 wrapper
-// 导致主区行内定位不到操作按钮（与应用管理用例同款前提）
+// 导致主区行内定位不到操作按钮
 test.use({ viewport: { width: 1600, height: 900 } })
 
 test.beforeEach(async ({ page, request }) => {
@@ -69,7 +69,7 @@ test.describe('系统管理', () => {
     await expect(row).toContainText('研发部')
 
     // 行内删除闭环（MessageBox 默认确认按钮为「确定」，弹层内定位避免与行内 link 同名冲突；
-    // 用户页 260px 列宽装不下四按钮，「删除」被收纳进「更多操作」popover，统一走收纳感知点击）
+    // 「删除」可能被收纳进「更多操作」popover，统一走收纳感知点击）
     await clickRowAction(page, row, '删除')
     await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
     await expect(page.locator('.vxe-body--row').filter({ hasText: nickname })).toHaveCount(0)
@@ -170,7 +170,7 @@ test.describe('系统管理', () => {
     })
     await page.goto('/system/user')
 
-    // 主区行定位（fixed 操作列另有克隆区，行级按钮去重）；admin 行按钮最多（5 个）
+    // 主区行定位（fixed 操作列另有克隆区，行级按钮去重）；admin 行按钮最多（4 个）
     const row = page
       .locator('.vxe-table--main-wrapper .vxe-body--row')
       .filter({ hasText: '系统管理员' })

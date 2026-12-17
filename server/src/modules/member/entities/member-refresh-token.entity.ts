@@ -18,10 +18,6 @@ export class MemberRefreshTokenEntity {
   @Column({ type: 'uuid' })
   memberId: string
 
-  /** 签发应用（逻辑外键 app.id，令牌绑定应用 D19） */
-  @Column({ type: 'uuid' })
-  appId: string
-
   /** refresh token 的 SHA-256（不存原文） */
   @Column({ type: 'char', length: 64 })
   tokenHash: string

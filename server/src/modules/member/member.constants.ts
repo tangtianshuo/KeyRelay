@@ -53,7 +53,7 @@ export const VERIFY_CODE_LENGTH = 6
 export const VERIFY_CODE_TTL_MS = 5 * 60 * 1000
 /** 重发间隔（毫秒），以最近一次成功发送计时——发送失败不占间隔（C9） */
 export const VERIFY_CODE_RESEND_INTERVAL_MS = 60 * 1000
-/** 单 identifier 自然日发送限额（全局维度，不含 appKey——C10） */
+/** 单 identifier 自然日发送限额（全局维度） */
 export const VERIFY_CODE_DAILY_LIMIT = 10
 /** 过期条目清理周期（毫秒） */
 export const VERIFY_CODE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000

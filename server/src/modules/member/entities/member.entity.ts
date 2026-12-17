@@ -10,7 +10,7 @@ import { BaseEntity } from '../../../common/orm/base.entity'
 
 @Entity('member')
 @Index('idx_member_status', ['status'])
-// 工作台区间新增会员 / 会员 sparkline 扫描（M7 设计 §5.4）
+// 管理端列表按注册时间排序扫描
 @Index('idx_member_create_time', ['createTime'])
 export class MemberEntity extends BaseEntity {
   /** 昵称（注册未填时自动生成兜底，如「用户a1b2c3」） */
@@ -24,10 +24,6 @@ export class MemberEntity extends BaseEntity {
   /** 状态：active / disabled（禁用后全部令牌即时失效——逐请求查库） */
   @Column({ type: 'varchar', length: 16 })
   status: string
-
-  /** 首次注册来源应用（逻辑外键 app.id，统计用） */
-  @Column({ type: 'uuid', nullable: true })
-  registeredAppId: string | null
 
   /** 最近登录时间 */
   @Column({ type: 'timestamptz', nullable: true })

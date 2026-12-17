@@ -17,10 +17,9 @@ import { REFRESH_STATUS } from '../member.constants'
 /** member 域 JwtService 实例注入 token（与 system 域 global JwtService 隔离，两套信任域互不可串） */
 export const MEMBER_JWT = Symbol('MEMBER_JWT')
 
-/** access token 载荷声明（统一认证设计主张 M1：{ sub: memberId, appKey }） */
+/** access token 载荷声明（{ sub: memberId }，角色权限概念在 member 域不存在） */
 export interface MemberAccessPayload {
   sub: string
-  appKey: string
   refreshTokenHash?: string
 }
 
@@ -41,15 +40,15 @@ export class MemberTokenService {
     private readonly configService: ConfigService,
   ) {}
 
-  /** 签发 access token：声明只放身份标识与绑定应用（角色权限概念在 member 域不存在） */
-  async signAccessToken(memberId: string, appKey: string, refreshTokenHash?: string): Promise<string> {
-    return this.jwtService.signAsync({ sub: memberId, appKey, refreshTokenHash })
+  /** 签发 access token：声明只放身份标识（角色权限概念在 member 域不存在） */
+  async signAccessToken(memberId: string, refreshTokenHash?: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: memberId, refreshTokenHash })
   }
 
-  /** 验签 access token：验签失败 / 过期 / 声明缺失抛错，由 Guard 按 004003005 语义统一处理 */
+  /** 验签 access token：验签失败 / 过期 / 声明缺失抛错，由 Guard 按 0043005 语义统一处理 */
   async verifyAccessToken(token: string): Promise<MemberAccessPayload> {
     const payload = await this.jwtService.verifyAsync<MemberAccessPayload>(token)
-    if (!payload?.sub || !payload?.appKey)
+    if (!payload?.sub)
       throw new Error('access token 声明缺失')
     return payload
   }
@@ -66,23 +65,17 @@ export class MemberTokenService {
   }
 
   /** 签发令牌对：落 refresh 行 + 签 access token（有效期与 JwtService 实例配置同源，不漂移） */
-  async issueTokenPair(
-    memberId: string,
-    appId: string,
-    appKey: string,
-    ip: string | null,
-  ): Promise<TokenPairVo> {
+  async issueTokenPair(memberId: string, ip: string | null): Promise<TokenPairVo> {
     const { token, hash } = this.generateRefreshToken()
     const entity = new MemberRefreshTokenEntity()
     entity.memberId = memberId
-    entity.appId = appId
     entity.tokenHash = hash
     entity.expiresAt = new Date(Date.now() + this.refreshTtlMs)
     entity.status = REFRESH_STATUS.ACTIVE
     entity.createdIp = ip
     entity.createdAt = new Date()
     await this.refreshTokenRepository.insert(entity)
-    const accessToken = await this.signAccessToken(memberId, appKey, hash)
+    const accessToken = await this.signAccessToken(memberId, hash)
     return { accessToken, refreshToken: token, expiresIn: this.accessTtlSeconds }
   }
 

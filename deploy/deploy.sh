@@ -1,10 +1,10 @@
 #!/bin/sh
 # 部署阶段执行脚本（Docker 备选方案）：加载新镜像并重建容器
-# 运行目录为构建产物下载后的目录（含 apphub-image.tar.gz 与本 deploy/ 目录）
+# 运行目录为构建产物下载后的目录（含 keyrelay-image.tar.gz 与本 deploy/ 目录）
 set -e
 
-APP_DIR=/opt/apphub
-IMAGE_TAR=apphub-image.tar.gz
+APP_DIR=/opt/keyrelay
+IMAGE_TAR=keyrelay-image.tar.gz
 
 # 运行文件须已一次性初始化（见 docs/指南/Docker打包与部署指南.md §4）
 [ -f "$APP_DIR/server.env" ] || { echo "缺少 $APP_DIR/server.env，请参照 server.env.example 初始化"; exit 1; }

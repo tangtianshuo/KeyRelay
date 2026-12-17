@@ -54,7 +54,7 @@ async function handleLogin(): Promise<void> {
       <header class="login-brand">
         <BrandMark class="login-logo" />
         <h1 class="login-title">
-          应用管理平台
+          KeyRelay 运营站
         </h1>
       </header>
 

@@ -11,14 +11,13 @@ const configValues: Record<string, number> = { 'member.accessExpiresHours': 8, '
 const configService = { get: jest.fn((path: string) => configValues[path]) } as unknown as ConfigService
 
 function makeService() {
-  const rows = new Map<string, { id: string, memberId: string, appId: string, tokenHash: string, status: string, expiresAt: Date, createdIp: string | null, createdAt: Date }>()
+  const rows = new Map<string, { id: string, memberId: string, tokenHash: string, status: string, expiresAt: Date, createdIp: string | null, createdAt: Date }>()
   let seq = 0
   const refreshTokenRepository = {
-    insert: jest.fn((entity: { memberId: string, appId: string, tokenHash: string, status: string, expiresAt: Date, createdIp: string | null, createdAt: Date }) => {
+    insert: jest.fn((entity: { memberId: string, tokenHash: string, status: string, expiresAt: Date, createdIp: string | null, createdAt: Date }) => {
       rows.set(entity.tokenHash, {
         id: `refresh-${++seq}`,
         memberId: entity.memberId,
-        appId: entity.appId,
         tokenHash: entity.tokenHash,
         status: entity.status,
         expiresAt: entity.expiresAt,
@@ -51,22 +50,21 @@ function makeService() {
 }
 
 describe('MemberTokenService access token', () => {
-  it('签发与验签应往返一致（声明 sub + appKey，独立密钥域）', async () => {
+  it('签发与验签应往返一致（声明 sub，独立密钥域）', async () => {
     const { service } = makeService()
-    const token = await service.signAccessToken('member-1', 'ah_app000000000001')
+    const token = await service.signAccessToken('member-1')
     await expect(service.verifyAccessToken(token)).resolves.toMatchObject({
       sub: 'member-1',
-      appKey: 'ah_app000000000001',
     })
   })
 
   it('system 域密钥签发的令牌应验签失败（两套信任域互不可串）', async () => {
     const { service } = makeService()
-    const systemToken = new JwtService({ secret: 'system-secret' }).sign({ sub: 'member-1', appKey: 'ah_app000000000001' })
+    const systemToken = new JwtService({ secret: 'system-secret' }).sign({ sub: 'member-1' })
     await expect(service.verifyAccessToken(systemToken)).rejects.toThrow()
   })
 
-  it('声明缺失（无 sub / appKey）应抛错（防畸形令牌进入业务链路）', async () => {
+  it('声明缺失（无 sub）应抛错（防畸形令牌进入业务链路）', async () => {
     const { service } = makeService()
     const malformed = await memberJwt.signAsync({ foo: 'bar' } as never)
     await expect(service.verifyAccessToken(malformed)).rejects.toThrow('声明缺失')
@@ -85,16 +83,16 @@ describe('MemberTokenService refresh token', () => {
 
   it('issueTokenPair 应落库并返回原文与有效期（28800 秒 = 8h）', async () => {
     const { service, rows } = makeService()
-    const pair = await service.issueTokenPair('member-1', 'app-1', 'ah_app000000000001', '127.0.0.1')
+    const pair = await service.issueTokenPair('member-1', '127.0.0.1')
     expect(pair.refreshToken).toMatch(/^[0-9a-f]{64}$/)
     expect(pair.expiresIn).toBe(28800)
     const row = rows.get(service.hashRefreshToken(pair.refreshToken))
-    expect(row).toMatchObject({ memberId: 'member-1', appId: 'app-1', status: REFRESH_STATUS.ACTIVE, createdIp: '127.0.0.1' })
+    expect(row).toMatchObject({ memberId: 'member-1', status: REFRESH_STATUS.ACTIVE, createdIp: '127.0.0.1' })
   })
 
   it('revokeByHashIfActive 并发语义：首个吊销成功，其后失败', async () => {
     const { service } = makeService()
-    const pair = await service.issueTokenPair('member-1', 'app-1', 'ah_app000000000001', null)
+    const pair = await service.issueTokenPair('member-1', null)
     const row = (await service.findActiveByHash(service.hashRefreshToken(pair.refreshToken)))!
     await expect(service.revokeByHashIfActive(row)).resolves.toBe(true)
     await expect(service.revokeByHashIfActive(row)).resolves.toBe(false)
@@ -102,13 +100,13 @@ describe('MemberTokenService refresh token', () => {
 
   it('findActiveByHash 应排除已吊销与已过期行', async () => {
     const { service } = makeService()
-    const pair = await service.issueTokenPair('member-1', 'app-1', 'ah_app000000000001', null)
+    const pair = await service.issueTokenPair('member-1', null)
     const hash = service.hashRefreshToken(pair.refreshToken)
     await service.revokeByHash(hash)
     await expect(service.findActiveByHash(hash)).resolves.toBeNull()
 
     // 重新签发一行并人工过期
-    const pair2 = await service.issueTokenPair('member-1', 'app-1', 'ah_app000000000001', null)
+    const pair2 = await service.issueTokenPair('member-1', null)
     const row2 = (await service.findActiveByHash(service.hashRefreshToken(pair2.refreshToken)))!
     row2.expiresAt = new Date(Date.now() - 1000)
     await expect(service.findActiveByHash(row2.tokenHash)).resolves.toBeNull()
@@ -116,9 +114,9 @@ describe('MemberTokenService refresh token', () => {
 
   it('revokeAllForMember 应吊销该会员全部 active 行', async () => {
     const { service, rows } = makeService()
-    await service.issueTokenPair('member-1', 'app-1', 'ah_app000000000001', null)
-    await service.issueTokenPair('member-1', 'app-2', 'ah_app000000000002', null)
-    await service.issueTokenPair('member-2', 'app-1', 'ah_app000000000001', null)
+    await service.issueTokenPair('member-1', null)
+    await service.issueTokenPair('member-1', null)
+    await service.issueTokenPair('member-2', null)
     await service.revokeAllForMember('member-1')
     const activeOfMember1 = [...rows.values()].filter(row => row.memberId === 'member-1' && row.status === REFRESH_STATUS.ACTIVE)
     expect(activeOfMember1).toHaveLength(0)
