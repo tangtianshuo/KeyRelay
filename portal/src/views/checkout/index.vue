@@ -1,103 +1,60 @@
 <!--
  * 作者: Void
- * 创建: 2026-12-17
+ * 创建: 2026-12-18
  *
- * 描述: 下单确认与支付页：商品摘要 + 应付价格（expectedPrice 取详情接口当前零售价）+
- * 支付渠道（M2 仅 mock 演练渠道）+ 幂等请求标识（自动生成 buy-<日期>-<随机>，可改）→
- * 提交下单 → 跳支付结果页（价格以服务端重查为准，变动即拒绝并提示）
+ * 描述: 结算页（Tailwind 体系）：订单确认（商品 / 单价 / 请求标识防重复下单）→ 提交进入支付结果页；
+ * 价格变动 / 售罄等服务端拒绝以业务文案展示
 -->
 <template>
-  <div class="portal-page">
-    <PortalHeader />
+  <main class="ui-container min-h-screen py-8">
+    <div class="mx-auto max-w-xl">
+      <button class="mb-4 text-[13px] text-muted hover:text-primary" type="button" @click="backHome">
+        ← 返回首页
+      </button>
 
-    <main class="portal-main portal-container">
-      <h1 class="portal-page-title">
-        确认下单
-      </h1>
+      <p v-if="error" class="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+        {{ error }}
+      </p>
 
-      <div v-if="loading" class="portal-empty">
-        <p class="portal-empty-text">
-          加载中…
-        </p>
-      </div>
-
-      <div v-else-if="error" class="portal-card">
-        <p class="portal-alert portal-alert-danger">
-          {{ error }}
-        </p>
-        <button class="portal-button portal-button-secondary" type="button" @click="backHome">
-          返回首页
-        </button>
-      </div>
-
-      <form v-else-if="product" class="portal-card portal-checkout" novalidate @submit.prevent="handleSubmit">
-        <h2 class="portal-section-title">
-          商品摘要
-        </h2>
-        <div class="portal-checkout-rows">
-          <div class="portal-checkout-row">
-            <span>商品</span>
-            <strong>{{ product.title }}</strong>
+      <UiCard v-if="product" class="p-6">
+        <h1 class="mb-5 text-lg font-bold text-fg">
+          确认订单
+        </h1>
+        <div class="flex flex-col gap-2.5 text-sm">
+          <div class="flex justify-between">
+            <span class="text-muted">商品</span>
+            <span class="font-medium text-fg">{{ product.title }}</span>
           </div>
-          <div class="portal-checkout-row">
-            <span>规格</span>
+          <div class="flex justify-between">
+            <span class="text-muted">规格</span>
             <span>{{ product.spec }}</span>
           </div>
-          <div class="portal-checkout-row">
-            <span>供应商</span>
-            <span>{{ product.supplierName || '—' }}</span>
-          </div>
-          <div class="portal-checkout-row">
-            <span>应付金额</span>
-            <span class="portal-price portal-price-lg">¥{{ formatCents(product.retailPrice) }}</span>
-          </div>
-          <div class="portal-checkout-row">
-            <span>支付渠道</span>
-            <span class="portal-checkout-channel">
-              <span class="portal-badge portal-badge-info">模拟支付</span>
-              <span class="portal-field-hint">演练渠道，M2 阶段用于走通交易链路</span>
-            </span>
+          <div class="flex justify-between border-t border-dashed border-border pt-2.5">
+            <span class="text-muted">应付金额</span>
+            <span class="font-mono-ui text-lg font-black text-primary">¥{{ formatCents(product.retailPrice) }}</span>
           </div>
         </div>
 
-        <div class="portal-field">
-          <label class="portal-field-label" for="checkout-request-no">请求标识 <span class="portal-required">*</span></label>
-          <input
-            id="checkout-request-no"
-            v-model.trim="requestNo"
-            class="portal-input"
-            type="text"
-            maxlength="64"
-          >
-          <p class="portal-field-hint">
-            防重复下单标识（已自动生成，可修改）：同一标识重复提交返回原订单，不会重复扣减库存。
-          </p>
-        </div>
+        <label class="mt-5 block">
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">请求标识（防重复下单，自动生成可修改）</span>
+          <UiInput v-model="requestNo" maxlength="64" placeholder="同标识重复提交返回原订单" />
+        </label>
 
-        <p v-if="submitError" class="portal-alert portal-alert-danger">
+        <p v-if="submitError" class="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
           {{ submitError }}
         </p>
-
-        <div class="portal-detail-actions">
-          <button class="portal-button" type="submit" :disabled="!product.inStock || submitting">
-            {{ product.inStock ? (submitting ? '提交中…' : `提交订单并支付 ¥${formatCents(product.retailPrice)}`) : '已售罄' }}
-          </button>
-          <button class="portal-button portal-button-secondary" type="button" @click="backHome">
-            返回
-          </button>
-        </div>
-        <p v-if="!product.inStock" class="portal-field-hint">
-          商品已售罄，暂不可购买；可稍后再来或浏览其他商品。
-        </p>
-      </form>
-    </main>
-
-    <footer class="portal-footer">
-      <p class="portal-footer-text">
-        © 2026 KeyRelay · 备案号占位
-      </p>
-    </footer>
-  </div>
+        <UiButton
+          variant="primary"
+          size="lg"
+          class="mt-4 w-full"
+          :loading="submitting"
+          @click="handleSubmit"
+        >
+          {{ submitting ? '提交中…' : '提交订单并支付' }}
+        </UiButton>
+      </UiCard>
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -107,7 +64,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { resolveErrorMessage } from '@/api/http'
 import { createOrder, getStoreProduct } from '@/api/store'
 import type { StoreProductVo } from '@/api/store'
-import PortalHeader from '@/components/PortalHeader.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 import { formatCents } from '@/utils/money'
 import { generateBuyRequestNo } from '@/utils/request-no'
 

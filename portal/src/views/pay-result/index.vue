@@ -1,147 +1,139 @@
 <!--
  * 作者: Void
- * 创建: 2026-12-17
+ * 创建: 2026-12-18
  *
- * 描述: 支付结果页：支付倒计时（payDeadline 秒级）+ 状态轮询（3 秒间隔，paid / closed 即停）+
- * mock 演练「模拟支付成功」按钮（非生产可用）；支付成功后开放取码入口（KeyRevealDialog）
+ * 描述: 支付结果页（Tailwind 体系）：订单信息 + 三态分支（待支付倒计时轮询 + mock 演练 /
+ * 已支付取码 / 已关闭重新下单）；状态轮询与倒计时逻辑不变
 -->
 <template>
-  <div class="portal-page">
-    <PortalHeader />
-
-    <main class="portal-main portal-container">
-      <h1 class="portal-page-title">
+  <main class="ui-container min-h-screen py-8">
+    <div class="mx-auto max-w-xl">
+      <h1 class="mb-5 text-2xl font-bold text-fg">
         支付结果
       </h1>
 
-      <div v-if="pageLoading" class="portal-empty">
-        <p class="portal-empty-text">
-          加载中…
-        </p>
-      </div>
+      <UiCard v-if="pageLoading" class="p-10 text-center text-muted">
+        加载中…
+      </UiCard>
 
-      <div v-else-if="pageError" class="portal-card">
-        <p class="portal-alert portal-alert-danger">
+      <UiCard v-else-if="pageError" class="p-5">
+        <p class="m-0 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
           {{ pageError }}
         </p>
-        <button class="portal-button portal-button-secondary" type="button" @click="goOrders">
+        <UiButton class="mt-3" @click="goOrders">
           返回我的订单
-        </button>
-      </div>
+        </UiButton>
+      </UiCard>
 
       <template v-else-if="order">
-        <div class="portal-card">
-          <div class="portal-checkout-rows">
-            <div class="portal-checkout-row">
-              <span>订单号</span>
-              <span class="portal-mono">{{ order.orderNo }}</span>
+        <UiCard class="p-6">
+          <div class="flex flex-col gap-2.5 text-sm">
+            <div class="flex justify-between">
+              <span class="text-muted">订单号</span>
+              <span class="portal-mono font-mono-ui text-fg">{{ order.orderNo }}</span>
             </div>
-            <div class="portal-checkout-row">
-              <span>商品</span>
-              <strong>{{ order.productTitle }}</strong>
+            <div class="flex justify-between">
+              <span class="text-muted">商品</span>
+              <strong class="text-fg">{{ order.productTitle }}</strong>
             </div>
-            <div class="portal-checkout-row">
-              <span>规格</span>
+            <div class="flex justify-between">
+              <span class="text-muted">规格</span>
               <span>{{ order.spec }}</span>
             </div>
-            <div class="portal-checkout-row">
-              <span>应付金额</span>
-              <span class="portal-price">¥{{ formatCents(order.unitPrice) }}</span>
+            <div class="flex justify-between">
+              <span class="text-muted">应付金额</span>
+              <span class="font-mono-ui font-bold text-primary">¥{{ formatCents(order.unitPrice) }}</span>
             </div>
-            <div class="portal-checkout-row">
-              <span>下单时间</span>
+            <div class="flex justify-between">
+              <span class="text-muted">下单时间</span>
               <span>{{ formatDateTime(order.createTime) }}</span>
             </div>
-            <div v-if="order.paidAt" class="portal-checkout-row">
-              <span>支付时间</span>
+            <div v-if="order.paidAt" class="flex justify-between">
+              <span class="text-muted">支付时间</span>
               <span>{{ formatDateTime(order.paidAt) }}</span>
             </div>
-            <div class="portal-checkout-row">
-              <span>订单状态</span>
-              <span :class="['portal-badge', orderBadgeClass(order.status)]">{{ orderStatusText(order.status) }}</span>
+            <div class="flex items-center justify-between border-t border-dashed border-border pt-2.5">
+              <span class="text-muted">订单状态</span>
+              <UiBadge :variant="orderBadgeVariant(order.status)">
+                {{ orderStatusText(order.status) }}
+              </UiBadge>
             </div>
           </div>
 
           <!-- ===== 待支付：倒计时 + 轮询 + mock 演练 ===== -->
           <template v-if="order.status === 'pending_pay'">
-            <div class="portal-pay-center">
-              <p class="portal-muted">
+            <div class="mt-5 text-center">
+              <p class="m-0 text-[13px] text-muted">
                 请在支付时限内完成支付，超时订单将自动关闭并释放预留卡密
               </p>
-              <div class="portal-pay-countdown">
+              <div class="portal-mono mt-2 font-mono-ui text-4xl font-black text-fg">
                 {{ formatCountdown(remaining) }}
               </div>
             </div>
-            <p v-if="deadlineExpired" class="portal-alert portal-alert-warning">
+            <p v-if="deadlineExpired" class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
               支付时限已到，订单将自动关闭，可等待退款或重新下单。
             </p>
-            <p v-if="settleError" class="portal-alert portal-alert-danger">
+            <p v-if="settleError" class="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
               {{ settleError }}
             </p>
-            <div class="portal-pay-actions">
-              <button class="portal-button" type="button" :disabled="settling" @click="handleMockSettle">
+            <div class="mt-4 flex gap-2">
+              <UiButton variant="primary" class="flex-1" :loading="settling" @click="handleMockSettle">
                 {{ settling ? '处理中…' : '模拟支付成功（演练）' }}
-              </button>
-              <button class="portal-button portal-button-secondary" type="button" @click="goOrders">
+              </UiButton>
+              <UiButton class="flex-1" @click="goOrders">
                 我的订单
-              </button>
+              </UiButton>
             </div>
-            <p class="portal-field-hint portal-pay-hint">
+            <p class="mt-3 text-center text-xs text-muted">
               演练说明：M2 阶段支付渠道为 mock，点击上方按钮即模拟渠道支付成功；真实渠道接入后此入口移除。
             </p>
           </template>
 
           <!-- ===== 已支付：取码入口 ===== -->
           <template v-else-if="order.status === 'paid'">
-            <p class="portal-alert portal-alert-success">
+            <p class="mt-4 rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
               支付成功，可查看卡密完成兑换。
             </p>
-            <div class="portal-pay-actions">
-              <button class="portal-button" type="button" @click="revealVisible = true">
+            <div class="mt-4 flex gap-2">
+              <UiButton variant="primary" class="flex-1" @click="revealVisible = true">
                 查看卡密
-              </button>
-              <button class="portal-button portal-button-secondary" type="button" @click="goOrders">
+              </UiButton>
+              <UiButton class="flex-1" @click="goOrders">
                 我的订单
-              </button>
+              </UiButton>
             </div>
           </template>
 
           <!-- ===== 已关闭：重新下单 ===== -->
           <template v-else-if="order.status === 'closed'">
-            <p class="portal-alert portal-alert-danger">
+            <p class="mt-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
               订单已关闭（超时未支付或已取消），预留卡密已释放。
             </p>
-            <div class="portal-pay-actions">
-              <button class="portal-button" type="button" @click="rebuy">
+            <div class="mt-4 flex gap-2">
+              <UiButton variant="primary" class="flex-1" @click="rebuy">
                 重新下单
-              </button>
-              <button class="portal-button portal-button-secondary" type="button" @click="goOrders">
+              </UiButton>
+              <UiButton class="flex-1" @click="goOrders">
                 我的订单
-              </button>
+              </UiButton>
             </div>
           </template>
 
-          <p v-else class="portal-alert portal-alert-info">
+          <p v-else class="mt-4 rounded-lg bg-info/10 px-3 py-2 text-sm text-info">
             {{ orderStatusText(order.status) }}：售后进度可在「售后工单」页查看。
           </p>
-        </div>
+        </UiCard>
       </template>
-    </main>
 
-    <footer class="portal-footer">
-      <p class="portal-footer-text">
-        © 2026 KeyRelay · 备案号占位
-      </p>
-    </footer>
-
-    <!-- ===== 取码弹层（paid） ===== -->
-    <KeyRevealDialog
-      v-if="revealVisible && order"
-      :order-no="order.orderNo"
-      :product-title="order.productTitle"
-      @close="revealVisible = false"
-    />
-  </div>
+      <!-- ===== 取码弹层（paid） ===== -->
+      <KeyRevealDialog
+        v-if="revealVisible && order"
+        :order-no="order.orderNo"
+        :product-title="order.productTitle"
+        @close="revealVisible = false"
+      />
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -152,10 +144,12 @@ import { resolveErrorMessage } from '@/api/http'
 import { getMemberOrder, getPayState, mockSettleOrder } from '@/api/store'
 import type { MemberOrderVo } from '@/api/store'
 import KeyRevealDialog from '@/components/KeyRevealDialog.vue'
-import PortalHeader from '@/components/PortalHeader.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
 import { formatCountdown, formatDateTime } from '@/utils/datetime'
 import { formatCents } from '@/utils/money'
-import { orderBadgeClass, orderStatusText } from '@/utils/order-status'
+import { orderBadgeVariant, orderStatusText } from '@/utils/order-status'
 
 defineOptions({ name: 'PayResult' })
 

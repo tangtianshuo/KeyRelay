@@ -2,68 +2,66 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: 取码弹层：调取码接口展示明文卡密（大号等宽字体 + 一键复制）与兑换 / 售后说明，
- * 并警示请勿泄露；父级以 v-if 挂载，每次打开重新调接口（服务端幂等返回同一码），
- * 明文仅存内存态，绝不写入 localStorage / 日志 / 路由参数
+ * 描述: 取码弹层（Tailwind + UiDialog 体系；保留 portal-dialog / portal-mono 类作 e2e 选择器钩子）：
+ * 调取码接口展示明文卡密（大号等宽 + 一键复制）与兑换 / 售后说明，警示请勿泄露；
+ * 父级以 v-if 挂载，每次打开重新调接口（服务端幂等返回同一码），明文仅存内存态
 -->
 <template>
-  <div class="portal-dialog-mask" @click.self="emit('close')">
-    <div class="portal-dialog portal-key-dialog" role="dialog" aria-modal="true">
-      <div class="portal-dialog-header">
-        <h2 class="portal-dialog-title">
-          查看卡密
-        </h2>
-        <button class="portal-dialog-close" type="button" aria-label="关闭" @click="emit('close')">
-          ×
-        </button>
-      </div>
-      <div class="portal-dialog-body">
-        <p v-if="loading" class="portal-muted">
-          正在取码…
+  <UiDialog :open="true" title="查看卡密" @close="emit('close')">
+    <div class="portal-dialog">
+      <p v-if="loading" class="text-sm text-muted">
+        正在取码…
+      </p>
+
+      <template v-else-if="revealed">
+        <p v-if="productTitle" class="mb-2 text-[13px] text-muted">
+          {{ productTitle }}
         </p>
-
-        <template v-else-if="revealed">
-          <p v-if="productTitle" class="portal-muted">
-            {{ productTitle }}
+        <div class="portal-mono rounded-lg border border-border bg-bg p-4 text-center text-lg font-bold break-all text-fg">
+          {{ revealed.key }}
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <UiButton size="sm" variant="primary" @click="copyKey">
+            {{ copied ? '已复制' : '一键复制' }}
+          </UiButton>
+          <span v-if="copyError" class="text-xs text-danger">{{ copyError }}</span>
+        </div>
+        <div class="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+          请勿泄露卡密：卡密等同资产，泄露导致的损失由持有人自行承担；如有异常请及时提交售后工单。
+        </div>
+        <section class="mt-3">
+          <h3 class="mb-1 text-[13px] font-semibold text-muted">
+            兑换说明
+          </h3>
+          <p class="m-0 text-sm text-fg">
+            {{ revealed.usageNote }}
           </p>
-          <div class="portal-key-value">
-            {{ revealed.key }}
-          </div>
-          <div class="portal-key-actions">
-            <button class="portal-button portal-button-sm" type="button" @click="copyKey">
-              {{ copied ? '已复制' : '一键复制' }}
-            </button>
-            <span v-if="copyError" class="portal-field-error">{{ copyError }}</span>
-          </div>
-          <div class="portal-key-warning">
-            请勿泄露卡密：卡密等同资产，泄露导致的损失由持有人自行承担；如有异常请及时提交售后工单。
-          </div>
-          <section class="portal-detail-note">
-            <h3>兑换说明</h3>
-            <p>{{ revealed.usageNote }}</p>
-          </section>
-          <section v-if="revealed.afterSaleNote" class="portal-detail-note">
-            <h3>售后说明</h3>
-            <p>{{ revealed.afterSaleNote }}</p>
-          </section>
-        </template>
-
-        <template v-else>
-          <p class="portal-alert portal-alert-danger">
-            {{ error }}
+        </section>
+        <section v-if="revealed.afterSaleNote" class="mt-3">
+          <h3 class="mb-1 text-[13px] font-semibold text-muted">
+            售后说明
+          </h3>
+          <p class="m-0 text-sm text-fg">
+            {{ revealed.afterSaleNote }}
           </p>
-          <div class="portal-dialog-footer">
-            <button class="portal-button portal-button-secondary" type="button" @click="emit('close')">
-              关闭
-            </button>
-            <button class="portal-button" type="button" @click="load">
-              重试
-            </button>
-          </div>
-        </template>
-      </div>
+        </section>
+      </template>
+
+      <template v-else>
+        <p class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+          {{ error }}
+        </p>
+        <div class="mt-3 flex justify-end gap-2">
+          <UiButton @click="emit('close')">
+            关闭
+          </UiButton>
+          <UiButton variant="primary" @click="load">
+            重试
+          </UiButton>
+        </div>
+      </template>
     </div>
-  </div>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
@@ -72,6 +70,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { resolveErrorMessage } from '@/api/http'
 import { revealOrderKey } from '@/api/store'
 import type { RevealVo } from '@/api/store'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
 
 defineOptions({ name: 'KeyRevealDialog' })
 

@@ -1,69 +1,55 @@
 <!--
  * 作者: Void
- * 创建: 2026-12-17
+ * 创建: 2026-12-18
  *
- * 描述: 售后开单弹层：从订单发起工单（问题类型单选 + 描述必填），提交成功回调父级刷新提示
- * （服务端约束：仅已支付订单可开单，且一单至多一个进行中工单——商城核心设计 §2.7）
+ * 描述: 开单弹层（Tailwind + UiDialog 体系；保留 portal-dialog 类作 e2e 选择器钩子）：
+ * 问题类型单选 + 描述必填提交（一单至多一个进行中工单）
 -->
 <template>
-  <div class="portal-dialog-mask" @click.self="emit('close')">
-    <div class="portal-dialog" role="dialog" aria-modal="true">
-      <div class="portal-dialog-header">
-        <h2 class="portal-dialog-title">
-          提交售后工单
-        </h2>
-        <button class="portal-dialog-close" type="button" aria-label="关闭" @click="emit('close')">
-          ×
-        </button>
-      </div>
-      <form class="portal-dialog-body" novalidate @submit.prevent="handleSubmit">
-        <p v-if="productTitle" class="portal-muted">
-          订单 {{ orderNo }} · {{ productTitle }}
-        </p>
-        <p v-else class="portal-muted">
-          订单 {{ orderNo }}
-        </p>
-
-        <div class="portal-field">
-          <span class="portal-field-label">问题类型</span>
-          <div class="portal-radio-group">
-            <label v-for="option in ISSUE_OPTIONS" :key="option.value" class="portal-radio">
-              <input v-model="issueType" type="radio" name="case-issue-type" :value="option.value">
-              <span>{{ option.label }}</span>
+  <UiDialog :open="true" title="提交售后工单" @close="emit('close')">
+    <div class="portal-dialog">
+      <p class="mb-3 text-[13px] text-muted">
+        订单：{{ orderNo }}<span v-if="productTitle"> · {{ productTitle }}</span>
+      </p>
+      <form class="flex flex-col gap-3" novalidate @submit.prevent="handleSubmit">
+        <div>
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">问题类型</span>
+          <div class="flex flex-wrap gap-2">
+            <label
+              v-for="opt in ISSUE_OPTIONS"
+              :key="opt.value"
+              class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition"
+              :class="issueType === opt.value ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted hover:border-primary/40'"
+            >
+              <input v-model="issueType" type="radio" :value="opt.value" class="accent-[var(--ui-primary)]">
+              {{ opt.label }}
             </label>
           </div>
         </div>
-
-        <div class="portal-field">
-          <label class="portal-field-label" for="case-description">问题描述 <span class="portal-required">*</span></label>
-          <textarea
-            id="case-description"
+        <label class="block">
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">问题描述<span class="text-danger">*</span></span>
+          <UiInput
             v-model="description"
-            class="portal-textarea"
-            rows="4"
-            maxlength="1000"
-            placeholder="请描述遇到的问题，如卡密提示无效的具体场景（最多 1000 字）"
+            as="textarea"
+            :rows="3"
+            maxlength="500"
+            placeholder="描述遇到的问题（如卡密无效 / 未收到），10-500 字"
           />
-        </div>
-
-        <p class="portal-field-hint">
-          提交后运营将核实处理；同一订单存在进行中工单时不可重复提交。
-        </p>
-        <p v-if="error" class="portal-alert portal-alert-danger">
+        </label>
+        <p v-if="error" class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
           {{ error }}
         </p>
-
-        <div class="portal-dialog-footer">
-          <button class="portal-button portal-button-secondary" type="button" @click="emit('close')">
+        <div class="flex justify-end gap-2">
+          <UiButton @click="emit('close')">
             取消
-          </button>
-          <button class="portal-button" type="submit" :disabled="submitting">
-            {{ submitting ? '提交中…' : '提交工单' }}
-          </button>
+          </UiButton>
+          <UiButton variant="primary" type="submit" :loading="submitting">
+            提交工单
+          </UiButton>
         </div>
       </form>
     </div>
-  </div>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
@@ -71,6 +57,9 @@ import { ref } from 'vue'
 
 import { resolveErrorMessage } from '@/api/http'
 import { openOrderCase } from '@/api/store'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 import { caseIssueTypeText } from '@/utils/order-status'
 
 defineOptions({ name: 'CaseCreateDialog' })

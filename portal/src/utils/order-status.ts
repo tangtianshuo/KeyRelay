@@ -73,3 +73,32 @@ export function caseBadgeClass(status: string): string {
 export function caseIssueTypeText(issueType: string): string {
   return CASE_ISSUE_TYPE_TEXT[issueType] ?? issueType
 }
+
+/** UiBadge 语义（Tailwind 体系）：订单状态 → success / warning / danger / info / neutral（UI/UX 重构 §4） */
+export type UiBadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral'
+
+export const ORDER_BADGE_VARIANT: Record<string, UiBadgeVariant> = {
+  pending_pay: 'warning',
+  paid: 'success',
+  closed: 'neutral',
+  refund_pending: 'info',
+  refunded: 'neutral',
+}
+
+/** 订单徽章语义：未知状态归入中性 */
+export function orderBadgeVariant(status: string): UiBadgeVariant {
+  return ORDER_BADGE_VARIANT[status] ?? 'neutral'
+}
+
+export const CASE_BADGE_VARIANT: Record<string, UiBadgeVariant> = {
+  open: 'warning',
+  refunding: 'info',
+  resolved_refunded: 'success',
+  rejected: 'danger',
+  closed: 'neutral',
+}
+
+/** 工单徽章语义：未知状态归入中性 */
+export function caseBadgeVariant(status: string): UiBadgeVariant {
+  return CASE_BADGE_VARIANT[status] ?? 'neutral'
+}

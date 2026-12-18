@@ -1,139 +1,116 @@
 <!--
  * 作者: Void
- * 创建: 2026-12-17
+ * 创建: 2026-12-18
  *
- * 描述: 我的订单页：分页列表（订单号 / 商品快照 / 金额 / 状态徽章 / 时间）与行操作——
- * 待支付继续支付（跳支付结果页）、已完成取码（弹层）或开工单、全部可查详情（支付结果页兼订单详情）
+ * 描述: 我的订单页（Tailwind 体系）：分页列表（订单 / 商品 / 金额 / 状态 / 操作：继续支付 / 取码 /
+ * 开工单 / 详情）+ 取码弹层（KeyRevealDialog）+ 开单弹层（CaseCreateDialog）
 -->
 <template>
-  <div class="portal-page">
-    <PortalHeader />
-
-    <main class="portal-main portal-container">
-      <h1 class="portal-page-title">
+  <main class="ui-container min-h-screen py-8">
+    <div class="mx-auto max-w-3xl">
+      <h1 class="mb-5 text-2xl font-bold text-fg">
         我的订单
       </h1>
 
-      <div class="portal-card">
-        <p v-if="notice" :class="['portal-alert', notice.type === 'success' ? 'portal-alert-success' : 'portal-alert-danger']">
-          {{ notice.text }}
-        </p>
-        <p v-if="listError" class="portal-alert portal-alert-danger">
-          {{ listError }}
-        </p>
+      <div v-if="notice" class="mb-4 rounded-lg px-3 py-2 text-sm" :class="notice.type === 'success' ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'">
+        {{ notice.text }}
+      </div>
+      <p v-if="listError" class="mb-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+        {{ listError }}
+      </p>
 
-        <div class="portal-table-scroll">
-          <table class="portal-table">
+      <UiCard class="overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-sm">
             <thead>
-              <tr>
-                <th>订单号</th>
-                <th>商品</th>
-                <th>金额</th>
-                <th>状态</th>
-                <th>下单时间</th>
-                <th>操作</th>
+              <tr class="border-b border-border text-left text-xs text-muted">
+                <th class="py-2.5 pr-3 font-medium">
+                  订单号
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  商品
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  金额
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  状态
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  下单时间
+                </th>
+                <th class="py-2.5 font-medium">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in orders" :key="item.orderNo">
-                <td class="portal-mono">
+              <tr v-for="item in orders" :key="item.orderNo" class="border-b border-border/60 transition hover:bg-primary-soft/40">
+                <td class="py-2.5 pr-3 font-mono-ui text-xs text-fg">
                   {{ item.orderNo }}
                 </td>
-                <td>
-                  <div class="portal-cell-title">
+                <td class="py-2.5 pr-3">
+                  <div class="font-medium text-fg">
                     {{ item.productTitle }}
                   </div>
-                  <div class="portal-cell-sub">
+                  <div class="text-xs text-muted">
                     {{ item.spec }}
                   </div>
                 </td>
-                <td>
-                  <span class="portal-price">¥{{ formatCents(item.unitPrice) }}</span>
+                <td class="py-2.5 pr-3 font-mono-ui text-primary">
+                  ¥{{ formatCents(item.unitPrice) }}
                 </td>
-                <td>
-                  <span :class="['portal-badge', orderBadgeClass(item.status)]">{{ orderStatusText(item.status) }}</span>
+                <td class="py-2.5 pr-3">
+                  <UiBadge :variant="orderBadgeVariant(item.status)">
+                    {{ orderStatusText(item.status) }}
+                  </UiBadge>
                 </td>
-                <td>
+                <td class="py-2.5 pr-3 text-muted">
                   {{ formatDateTime(item.createTime) }}
                 </td>
-                <td>
-                  <div class="portal-row-actions">
-                    <button
-                      v-if="item.status === 'pending_pay'"
-                      class="portal-link-button"
-                      type="button"
-                      @click="continuePay(item)"
-                    >
-                      继续支付
-                    </button>
-                    <button
-                      v-if="item.canReveal"
-                      class="portal-link-button"
-                      type="button"
-                      @click="revealTarget = item"
-                    >
-                      取码
-                    </button>
-                    <button
-                      v-if="item.status === 'paid'"
-                      class="portal-link-button"
-                      type="button"
-                      @click="caseTarget = item"
-                    >
-                      开工单
-                    </button>
-                    <button class="portal-link-button" type="button" @click="goDetail(item)">
-                      详情
-                    </button>
-                  </div>
+                <td class="flex flex-wrap gap-1.5 py-2.5">
+                  <UiButton v-if="item.status === 'pending_pay'" size="sm" variant="primary" @click="continuePay(item)">
+                    继续支付
+                  </UiButton>
+                  <UiButton v-if="item.canReveal" size="sm" @click="revealTarget = item">
+                    取码
+                  </UiButton>
+                  <UiButton v-if="item.status === 'paid'" size="sm" variant="ghost" @click="caseTarget = item">
+                    开工单
+                  </UiButton>
+                  <UiButton size="sm" variant="ghost" @click="goDetail(item)">
+                    详情
+                  </UiButton>
                 </td>
               </tr>
               <tr v-if="orders.length === 0 && !listLoading">
-                <td colspan="6" class="portal-table-empty">
+                <td colspan="6" class="py-8 text-center text-muted">
                   暂无订单，去首页挑选商品下单吧
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <div class="portal-pagination">
-          <span class="portal-muted">共 {{ total }} 条 · 第 {{ pageNo }} / {{ totalPages }} 页</span>
-          <button
-            class="portal-button-sm portal-button-secondary"
-            type="button"
-            :disabled="pageNo <= 1 || listLoading"
-            @click="turnPage(pageNo - 1)"
-          >
-            上一页
-          </button>
-          <button
-            class="portal-button-sm portal-button-secondary"
-            type="button"
-            :disabled="pageNo >= totalPages || listLoading"
-            @click="turnPage(pageNo + 1)"
-          >
-            下一页
-          </button>
+        <div class="flex items-center justify-between border-t border-border px-3 py-2.5 text-[13px] text-muted">
+          <span>共 {{ total }} 条 · 第 {{ pageNo }} / {{ totalPages }} 页</span>
+          <div class="flex gap-2">
+            <UiButton size="sm" :disabled="pageNo <= 1 || listLoading" @click="turnPage(pageNo - 1)">
+              上一页
+            </UiButton>
+            <UiButton size="sm" :disabled="pageNo >= totalPages || listLoading" @click="turnPage(pageNo + 1)">
+              下一页
+            </UiButton>
+          </div>
         </div>
-      </div>
-    </main>
+      </UiCard>
+    </div>
 
-    <footer class="portal-footer">
-      <p class="portal-footer-text">
-        © 2026 KeyRelay · 备案号占位
-      </p>
-    </footer>
-
-    <!-- ===== 取码弹层 ===== -->
     <KeyRevealDialog
       v-if="revealTarget"
       :order-no="revealTarget.orderNo"
       :product-title="revealTarget.productTitle"
       @close="revealTarget = null"
     />
-
-    <!-- ===== 售后开单弹层 ===== -->
     <CaseCreateDialog
       v-if="caseTarget"
       :order-no="caseTarget.orderNo"
@@ -141,7 +118,7 @@
       @close="caseTarget = null"
       @created="handleCaseCreated"
     />
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -153,10 +130,12 @@ import { getMemberOrders } from '@/api/store'
 import type { MemberOrderVo } from '@/api/store'
 import CaseCreateDialog from '@/components/CaseCreateDialog.vue'
 import KeyRevealDialog from '@/components/KeyRevealDialog.vue'
-import PortalHeader from '@/components/PortalHeader.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
 import { formatDateTime } from '@/utils/datetime'
 import { formatCents } from '@/utils/money'
-import { orderBadgeClass, orderStatusText } from '@/utils/order-status'
+import { orderBadgeVariant, orderStatusText } from '@/utils/order-status'
 
 defineOptions({ name: 'MyOrders' })
 

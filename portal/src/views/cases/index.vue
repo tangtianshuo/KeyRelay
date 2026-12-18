@@ -1,61 +1,68 @@
 <!--
  * 作者: Void
- * 创建: 2026-12-17
+ * 创建: 2026-12-18
  *
- * 描述: 售后工单页（需登录）：我的工单分页列表（订单号 / 问题类型 / 状态徽章 / 描述 /
- * 处理备注），进度口径与订单联动——退款确认后订单置已退款、取码入口关闭（商城核心设计 §2.7）
+ * 描述: 售后工单页（Tailwind 体系）：分页列表（订单 / 问题类型 / 状态 / 描述 / 处理备注）
 -->
 <template>
-  <div class="portal-page">
-    <PortalHeader />
-
-    <main class="portal-main portal-container">
-      <h1 class="portal-page-title">
+  <main class="ui-container min-h-screen py-8">
+    <div class="mx-auto max-w-3xl">
+      <h1 class="mb-5 text-2xl font-bold text-fg">
         售后工单
       </h1>
 
-      <div class="portal-card">
-        <p v-if="listError" class="portal-alert portal-alert-danger">
-          {{ listError }}
-        </p>
+      <p v-if="listError" class="mb-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+        {{ listError }}
+      </p>
 
-        <div class="portal-table-scroll">
-          <table class="portal-table">
+      <UiCard class="overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-sm">
             <thead>
-              <tr>
-                <th>订单号</th>
-                <th>问题类型</th>
-                <th>状态</th>
-                <th>问题描述</th>
-                <th>申请时间</th>
-                <th>处理备注</th>
+              <tr class="border-b border-border text-left text-xs text-muted">
+                <th class="py-2.5 pr-3 font-medium">
+                  订单号
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  问题类型
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  状态
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  问题描述
+                </th>
+                <th class="py-2.5 pr-3 font-medium">
+                  申请时间
+                </th>
+                <th class="py-2.5 font-medium">
+                  处理备注
+                </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in cases" :key="item.id">
-                <td class="portal-mono">
+              <tr v-for="item in cases" :key="item.id" class="border-b border-border/60 transition hover:bg-primary-soft/40">
+                <td class="py-2.5 pr-3 font-mono-ui text-xs text-fg">
                   {{ item.orderNo }}
                 </td>
-                <td>
+                <td class="py-2.5 pr-3 text-muted">
                   {{ caseIssueTypeText(item.issueType) }}
                 </td>
-                <td>
-                  <span :class="['portal-badge', caseBadgeClass(item.status)]">{{ caseStatusText(item.status) }}</span>
+                <td class="py-2.5 pr-3">
+                  <UiBadge :variant="caseBadgeVariant(item.status)">
+                    {{ caseStatusText(item.status) }}
+                  </UiBadge>
                 </td>
-                <td>
-                  <div class="portal-cell-sub portal-cell-wrap">
-                    {{ item.description }}
-                  </div>
+                <td class="max-w-52 truncate py-2.5 pr-3 text-fg" :title="item.description">
+                  {{ item.description }}
                 </td>
-                <td>
+                <td class="py-2.5 pr-3 text-muted">
                   {{ formatDateTime(item.createTime) }}
                 </td>
-                <td>
+                <td class="py-2.5 text-muted">
                   <template v-if="item.decisionNote">
-                    <div class="portal-cell-sub portal-cell-wrap">
-                      {{ item.decisionNote }}
-                    </div>
-                    <div v-if="item.handledAt" class="portal-cell-sub">
+                    <div>{{ item.decisionNote }}</div>
+                    <div class="mt-0.5 text-xs">
                       处理时间：{{ formatDateTime(item.handledAt) }}
                     </div>
                   </template>
@@ -65,42 +72,27 @@
                 </td>
               </tr>
               <tr v-if="cases.length === 0 && !listLoading">
-                <td colspan="6" class="portal-table-empty">
+                <td colspan="6" class="py-8 text-center text-muted">
                   暂无工单；如卡密异常可在「我的订单」中对已完成订单开工单
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <div class="portal-pagination">
-          <span class="portal-muted">共 {{ total }} 条 · 第 {{ pageNo }} / {{ totalPages }} 页</span>
-          <button
-            class="portal-button-sm portal-button-secondary"
-            type="button"
-            :disabled="pageNo <= 1 || listLoading"
-            @click="turnPage(pageNo - 1)"
-          >
-            上一页
-          </button>
-          <button
-            class="portal-button-sm portal-button-secondary"
-            type="button"
-            :disabled="pageNo >= totalPages || listLoading"
-            @click="turnPage(pageNo + 1)"
-          >
-            下一页
-          </button>
+        <div class="flex items-center justify-between border-t border-border px-3 py-2.5 text-[13px] text-muted">
+          <span>共 {{ total }} 条 · 第 {{ pageNo }} / {{ totalPages }} 页</span>
+          <div class="flex gap-2">
+            <UiButton size="sm" :disabled="pageNo <= 1 || listLoading" @click="turnPage(pageNo - 1)">
+              上一页
+            </UiButton>
+            <UiButton size="sm" :disabled="pageNo >= totalPages || listLoading" @click="turnPage(pageNo + 1)">
+              下一页
+            </UiButton>
+          </div>
         </div>
-      </div>
-    </main>
-
-    <footer class="portal-footer">
-      <p class="portal-footer-text">
-        © 2026 KeyRelay · 备案号占位
-      </p>
-    </footer>
-  </div>
+      </UiCard>
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -109,9 +101,11 @@ import { computed, onMounted, ref } from 'vue'
 import { resolveErrorMessage } from '@/api/http'
 import { getMemberCases } from '@/api/store'
 import type { MemberCaseVo } from '@/api/store'
-import PortalHeader from '@/components/PortalHeader.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
 import { formatDateTime } from '@/utils/datetime'
-import { caseBadgeClass, caseIssueTypeText, caseStatusText } from '@/utils/order-status'
+import { caseBadgeVariant, caseIssueTypeText, caseStatusText } from '@/utils/order-status'
 
 defineOptions({ name: 'MyCases' })
 

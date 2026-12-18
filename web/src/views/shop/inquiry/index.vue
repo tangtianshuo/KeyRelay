@@ -2,271 +2,377 @@
   作者: Void
   创建: 2026-12-18
 
-  描述: 询价跟进页（运营主战场）：状态 tab 队列 + 详情抽屉（联系方式一键复制、需求快照、内部备注）+
-  状态推进 / 关闭 / 交付填 key 弹窗——P0 闭环（报价大厅与询价单设计 §6.2）
+  描述: 询价跟进页（Tailwind + 自研组件体系，Element Plus 退出示范）：状态筛选队列 +
+  详情抽屉（联系方式一键复制、需求快照、内部备注）+ 状态推进 / 关闭 / 交付弹窗
+  （报价大厅与询价单设计 §6.2）
 -->
 <template>
-  <div class="page-container">
-    <el-card>
-      <el-form class="search-bar" inline :model="queryParam" @submit.prevent>
-        <el-form-item label="关键字">
-          <el-input
-            v-model="queryParam.keyword"
-            placeholder="模型 / 联系方式 / 公司名 / 会员昵称"
-            clearable
-            @keyup.enter="handleQuery"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleQuery">
-            查询
-          </el-button>
-          <el-button @click="handleReset">
-            重置
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+  <div class="ui-container py-6">
+    <UiCard class="mb-4 p-4">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <UiInput v-model="queryParam.keyword" class="!w-72" placeholder="模型 / 联系方式 / 公司名 / 会员昵称" @keyup.enter="handleQuery" />
+        <UiButton variant="primary" @click="handleQuery">
+          查询
+        </UiButton>
+        <UiButton @click="handleReset">
+          重置
+        </UiButton>
+      </div>
+    </UiCard>
 
-    <el-card class="table-card">
-      <el-tabs v-model="queryParam.status" @tab-change="handleQuery">
-        <el-tab-pane
+    <UiCard class="overflow-hidden">
+      <div class="flex flex-wrap gap-1.5 border-b border-border px-4 py-3">
+        <button
           v-for="opt in STATUS_TABS"
           :key="opt.value"
-          :label="opt.label"
-          :name="opt.value"
-        />
-      </el-tabs>
+          type="button"
+          :class="[
+            'rounded-full px-3 py-1 text-[13px] transition',
+            queryParam.status === opt.value ? 'bg-primary text-primary-fg' : 'border border-border text-muted hover:border-primary/50 hover:text-primary',
+          ]"
+          @click="switchTab(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
 
-      <ApphubTable :columns="columns" :data="tableData" :loading="loading">
-        <template #model="{ row }">
-          <div class="inquiry-model">
-            {{ row.modelDisplayName || row.modelName }}
-          </div>
-          <div class="inquiry-model-sub">
-            {{ row.vendor }} · {{ row.sourceType === 'cloud' ? `云厂商 ${row.cloudVendor}` : '原厂直采' }} · {{ row.region === 'overseas' ? '海外' : '国内' }}
-          </div>
-        </template>
-        <template #discount="{ row }">
-          {{ (row.discountPermille / 100).toFixed(1) }} 折
-        </template>
-        <template #monthly="{ row }">
-          ¥{{ (row.monthlyCents / 100).toLocaleString() }}
-        </template>
-        <template #contact="{ row }">
-          <div class="inquiry-contact">
-            <span>{{ row.contactPhone || row.contactWx || row.contactEmail || '-' }}</span>
-            <el-button
-              v-hasPermi="'shop:inquiry:manage'"
-              link
-              size="small"
-              @click="copyContact(row)"
-            >
-              复制
-            </el-button>
-          </div>
-        </template>
-        <template #status="{ row }">
-          <el-tag :type="STATUS_META[row.status]?.type ?? 'info'" size="small">
-            {{ STATUS_META[row.status]?.label ?? row.status }}
-          </el-tag>
-        </template>
-        <template #action="{ row }">
-          <el-button
-            v-hasPermi="'shop:inquiry:manage'"
-            link
-            type="primary"
-            @click="openDetail(row)"
-          >
-            详情
-          </el-button>
-        </template>
-      </ApphubTable>
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-border text-left text-xs text-muted">
+              <th class="px-4 py-2.5 font-medium">
+                模型需求
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                报价折扣
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                月消耗额度
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                供应商
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                联系方式
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                公司
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                状态
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                最后动态
+              </th>
+              <th class="px-4 py-2.5 font-medium">
+                操作
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in tableData" :key="row.id" class="border-b border-border/60 transition hover:bg-primary-soft/40">
+              <td class="px-4 py-2.5">
+                <div class="font-semibold text-fg">
+                  {{ row.modelDisplayName || row.modelName }}
+                </div>
+                <div class="text-xs text-muted">
+                  {{ row.vendor }} · {{ row.sourceType === 'cloud' ? `云厂商 ${row.cloudVendor}` : '原厂直采' }} · {{ row.region === 'overseas' ? '海外' : '国内' }}
+                </div>
+              </td>
+              <td class="px-4 py-2.5 font-mono-ui font-bold text-primary">
+                {{ (row.discountPermille / 100).toFixed(1) }} 折
+              </td>
+              <td class="px-4 py-2.5">
+                ¥{{ (row.monthlyCents / 100).toLocaleString() }}
+              </td>
+              <td class="px-4 py-2.5 text-muted">
+                {{ row.supplierShortName }}（{{ row.supplierCode }}）
+              </td>
+              <td class="px-4 py-2.5">
+                <div class="flex items-center gap-1.5">
+                  <span>{{ row.contactPhone || row.contactWx || row.contactEmail || '-' }}</span>
+                  <button
+                    v-hasPermi="'shop:inquiry:manage'"
+                    class="text-xs text-primary hover:underline"
+                    type="button"
+                    @click="copyContact(row)"
+                  >
+                    复制
+                  </button>
+                </div>
+              </td>
+              <td class="px-4 py-2.5 text-muted">
+                {{ row.company || '-' }}
+              </td>
+              <td class="px-4 py-2.5">
+                <UiBadge :variant="STATUS_META[row.status]?.variant ?? 'neutral'">
+                  {{ STATUS_META[row.status]?.label ?? row.status }}
+                </UiBadge>
+              </td>
+              <td class="px-4 py-2.5 text-muted">
+                {{ formatDateTime(row.lastAt) }}
+              </td>
+              <td class="px-4 py-2.5">
+                <button
+                  v-hasPermi="'shop:inquiry:manage'"
+                  class="text-primary hover:underline"
+                  type="button"
+                  @click="openDetail(row)"
+                >
+                  详情
+                </button>
+              </td>
+            </tr>
+            <tr v-if="tableData.length === 0 && !loading">
+              <td colspan="9" class="py-10 text-center text-muted">
+                暂无询价单
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <el-pagination
-        class="pagination-bar"
-        layout="total, sizes, prev, pager, next, jumper"
-        :total="total"
-        :current-page="queryParam.pageNo"
-        :page-size="queryParam.pageSize"
-        :page-sizes="[10, 20, 50, 100]"
-        @current-change="handlePageChange"
-        @size-change="handleSizeChange"
-      />
-    </el-card>
+      <div class="flex items-center justify-between border-t border-border px-4 py-2.5 text-[13px] text-muted">
+        <span>共 {{ total }} 条 · 第 {{ queryParam.pageNo }} / {{ totalPages }} 页</span>
+        <div class="flex gap-2">
+          <UiButton size="sm" :disabled="queryParam.pageNo <= 1 || loading" @click="handlePageChange(queryParam.pageNo - 1)">
+            上一页
+          </UiButton>
+          <UiButton size="sm" :disabled="queryParam.pageNo >= totalPages || loading" @click="handlePageChange(queryParam.pageNo + 1)">
+            下一页
+          </UiButton>
+        </div>
+      </div>
+    </UiCard>
 
     <!-- 详情抽屉 -->
-    <el-drawer v-model="detailVisible" title="询价单详情" size="520px">
+    <UiDrawer :open="detailVisible" title="询价单详情" @close="detailVisible = false">
       <template v-if="current">
-        <el-descriptions :column="1" size="small" border>
-          <el-descriptions-item label="状态">
-            <el-tag :type="STATUS_META[current.status]?.type ?? 'info'" size="small">
-              {{ STATUS_META[current.status]?.label ?? current.status }}
-            </el-tag>
-            <span v-if="current.closedReason" class="inquiry-closed-reason">
-              {{ current.closedReason }}
-            </span>
-          </el-descriptions-item>
-          <el-descriptions-item label="模型需求">
-            {{ current.modelDisplayName || current.modelName }}（{{ current.vendor }} ·
-            {{ current.sourceType === 'cloud' ? `云厂商 ${current.cloudVendor}` : '原厂直采' }} ·
-            {{ current.region === 'overseas' ? '海外版' : '国内版' }} ·
-            报价 {{ (current.discountPermille / 100).toFixed(1) }} 折）
-          </el-descriptions-item>
-          <el-descriptions-item label="供应商">
-            {{ current.supplierShortName }}（{{ current.supplierCode }}）
-          </el-descriptions-item>
-          <el-descriptions-item label="月消耗额度">
-            ¥{{ (current.monthlyCents / 100).toLocaleString() }}（按原价计）
-          </el-descriptions-item>
-          <el-descriptions-item label="会员">
-            {{ current.memberNickname ?? current.memberId }}
-          </el-descriptions-item>
-          <el-descriptions-item label="联系方式">
-            <div class="inquiry-contact">
+        <dl class="m-0 flex flex-col gap-3 text-sm">
+          <div class="flex items-center justify-between">
+            <dt class="text-muted">
+              状态
+            </dt>
+            <dd class="m-0 flex items-center gap-2">
+              <UiBadge :variant="STATUS_META[current.status]?.variant ?? 'neutral'">
+                {{ STATUS_META[current.status]?.label ?? current.status }}
+              </UiBadge>
+              <span v-if="current.closedReason" class="text-xs text-muted">{{ current.closedReason }}</span>
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="shrink-0 text-muted">
+              模型需求
+            </dt>
+            <dd class="m-0 text-right text-fg">
+              {{ current.modelDisplayName || current.modelName }}（{{ current.vendor }} ·
+              {{ current.sourceType === 'cloud' ? `云厂商 ${current.cloudVendor}` : '原厂直采' }} ·
+              {{ current.region === 'overseas' ? '海外版' : '国内版' }} ·
+              报价 {{ (current.discountPermille / 100).toFixed(1) }} 折）
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-muted">
+              供应商
+            </dt>
+            <dd class="m-0">
+              {{ current.supplierShortName }}（{{ current.supplierCode }}）
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-muted">
+              月消耗额度
+            </dt>
+            <dd class="m-0">
+              ¥{{ (current.monthlyCents / 100).toLocaleString() }}（按原价计）
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-muted">
+              会员
+            </dt>
+            <dd class="m-0">
+              {{ current.memberNickname ?? current.memberId }}
+            </dd>
+          </div>
+          <div class="flex items-start justify-between gap-3">
+            <dt class="shrink-0 text-muted">
+              联系方式
+            </dt>
+            <dd class="m-0 flex items-center gap-1.5 text-right">
               <span>手机：{{ current.contactPhone || '-' }} · 微信：{{ current.contactWx || '-' }} · 邮箱：{{ current.contactEmail || '-' }}</span>
-              <el-button link size="small" @click="copyContact(current)">
+              <button
+                v-hasPermi="'shop:inquiry:manage'"
+                class="text-xs text-primary hover:underline"
+                type="button"
+                @click="copyContact(current)"
+              >
                 一键复制
-              </el-button>
-            </div>
-          </el-descriptions-item>
-          <el-descriptions-item label="公司名">
-            {{ current.company || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="备注">
-            {{ current.note || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="期望交付">
-            {{ current.expectDelivery || '-' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="内部备注">
-            {{ current.adminNote || '-' }}
-          </el-descriptions-item>
-        </el-descriptions>
+              </button>
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-muted">
+              公司名
+            </dt>
+            <dd class="m-0">
+              {{ current.company || '-' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="shrink-0 text-muted">
+              备注
+            </dt>
+            <dd class="m-0 text-right">
+              {{ current.note || '-' }}
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-muted">
+              期望交付
+            </dt>
+            <dd class="m-0">
+              {{ current.expectDelivery || '-' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="shrink-0 text-muted">
+              内部备注
+            </dt>
+            <dd class="m-0 text-right">
+              {{ current.adminNote || '-' }}
+            </dd>
+          </div>
+        </dl>
 
-        <div class="inquiry-actions">
-          <el-button
+        <div class="mt-5 flex flex-wrap gap-2 border-t border-dashed border-border pt-4">
+          <UiButton
             v-if="current.status === 'pending'"
             v-hasPermi="'shop:inquiry:manage'"
-            type="primary"
+            variant="primary"
             @click="doAdvance('contacted')"
           >
             标记已联系
-          </el-button>
-          <el-button
+          </UiButton>
+          <UiButton
             v-if="current.status === 'contacted'"
             v-hasPermi="'shop:inquiry:manage'"
-            type="primary"
+            variant="primary"
             @click="doAdvance('quoted')"
           >
             标记已报价
-          </el-button>
-          <el-button
+          </UiButton>
+          <UiButton
             v-if="current.status === 'quoted'"
             v-hasPermi="'shop:inquiry:manage'"
-            type="primary"
+            variant="primary"
             @click="doAdvance('paid')"
           >
             标记已付款
-          </el-button>
-          <el-button
+          </UiButton>
+          <UiButton
             v-if="current.status === 'paid'"
             v-hasPermi="'shop:inquiry:manage'"
-            type="success"
             @click="deliverVisible = true"
           >
             交付填 key
-          </el-button>
-          <el-button
+          </UiButton>
+          <UiButton
             v-if="current.status === 'delivered'"
             v-hasPermi="'shop:inquiry:manage'"
-            type="primary"
+            variant="primary"
             @click="doAdvance('completed')"
           >
             标记已完成
-          </el-button>
-          <el-button
+          </UiButton>
+          <UiButton
             v-if="!['delivered', 'completed', 'closed'].includes(current.status)"
             v-hasPermi="'shop:inquiry:manage'"
-            type="danger"
-            plain
+            variant="danger"
             @click="closeVisible = true"
           >
             关闭
-          </el-button>
+          </UiButton>
         </div>
       </template>
-    </el-drawer>
+    </UiDrawer>
 
     <!-- 关闭弹窗（原因必填） -->
-    <el-dialog v-model="closeVisible" title="关闭询价单" width="460px" :close-on-click-modal="false">
-      <el-form label-width="80px">
-        <el-form-item label="关闭原因" required>
-          <el-select v-model="closeReason" placeholder="选择或填写流失原因" filterable allow-create>
-            <el-option v-for="reason in CLOSE_REASONS" :key="reason" :label="reason" :value="reason" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="closeVisible = false">
+    <UiDialog :open="closeVisible" title="关闭询价单" @close="closeVisible = false">
+      <label class="block">
+        <span class="mb-1.5 block text-[13px] font-medium text-muted">关闭原因（价格不合适 / 已从别处买 / 需求取消 / 联系不上）</span>
+        <UiInput v-model="closeReason" maxlength="255" placeholder="选择或填写流失原因" />
+      </label>
+      <div class="mt-4 flex justify-end gap-2">
+        <UiButton @click="closeVisible = false">
           取消
-        </el-button>
-        <el-button type="danger" :loading="submitting" @click="doClose">
+        </UiButton>
+        <UiButton variant="danger" :loading="submitting" @click="doClose">
           确认关闭
-        </el-button>
-      </template>
-    </el-dialog>
+        </UiButton>
+      </div>
+    </UiDialog>
 
     <!-- 交付弹窗 -->
-    <el-dialog v-model="deliverVisible" title="交付填 key" width="560px" :close-on-click-modal="false">
-      <el-form label-width="110px">
-        <el-form-item label="API key" required>
-          <el-input
-            v-model="deliverForm.apiKey"
-            type="textarea"
-            :rows="4"
-            placeholder="一行一个，支持多 key"
-          />
-        </el-form-item>
-        <el-form-item label="base_url">
-          <el-input v-model.trim="deliverForm.baseUrl" maxlength="255" placeholder="选填，如 https://api.example.com" />
-        </el-form-item>
-        <el-form-item label="实际成交折扣" required>
-          <el-input-number v-model="deliverForm.rateZhe" :min="0.1" :max="10" :step="0.05" />
-          <span class="inquiry-field-hint">折（千分比 {{ Math.round((deliverForm.rateZhe || 0) * 100) }}）</span>
-        </el-form-item>
-        <el-form-item label="供应商成本折扣" required>
-          <el-input-number v-model="deliverForm.costRateZhe" :min="0.1" :max="10" :step="0.05" />
-          <span class="inquiry-field-hint">折（千分比 {{ Math.round((deliverForm.costRateZhe || 0) * 100) }}）——毛利回溯字段</span>
-        </el-form-item>
-        <el-form-item label="key 有效期">
-          <el-date-picker v-model="deliverForm.keyValidUntil" type="date" value-format="YYYY-MM-DD" placeholder="选填，不填为长期" />
-        </el-form-item>
-        <el-form-item label="交付备注">
-          <el-input v-model.trim="deliverForm.adminNote" maxlength="500" placeholder="买家不可见" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="deliverVisible = false">
-          取消
-        </el-button>
-        <el-button type="success" :loading="submitting" @click="doDeliver">
-          确认交付
-        </el-button>
-      </template>
-    </el-dialog>
+    <UiDialog :open="deliverVisible" title="交付填 key" wide @close="deliverVisible = false">
+      <form class="flex flex-col gap-3" @submit.prevent="doDeliver">
+        <label class="block">
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">API key（一行一个，支持多 key）</span>
+          <UiInput v-model="deliverForm.apiKey" as="textarea" :rows="4" placeholder="一行一个，支持多 key" />
+        </label>
+        <UiInput v-model="deliverForm.baseUrl" maxlength="255" placeholder="base_url（选填，如 https://api.example.com）" />
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">实际成交折扣（折）</span>
+            <UiInput
+              v-model="deliverForm.rateZhe"
+              type="number"
+              step="0.05"
+              min="0.1"
+              max="10"
+            />
+            <span class="mt-1 block text-xs text-muted">千分比 {{ Math.round((deliverForm.rateZhe || 0) * 100) }}</span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">供应商成本折扣（折）</span>
+            <UiInput
+              v-model="deliverForm.costRateZhe"
+              type="number"
+              step="0.05"
+              min="0.1"
+              max="10"
+            />
+            <span class="mt-1 block text-xs text-muted">千分比 {{ Math.round((deliverForm.costRateZhe || 0) * 100) }}——毛利回溯字段</span>
+          </label>
+        </div>
+        <label class="block">
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">key 有效期</span>
+          <input
+            v-model="deliverForm.keyValidUntil"
+            type="date"
+            class="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-fg focus:border-primary focus:outline-none"
+          >
+        </label>
+        <UiInput v-model="deliverForm.adminNote" maxlength="500" placeholder="交付备注（买家不可见）" />
+        <div class="mt-1 flex justify-end gap-2">
+          <UiButton @click="deliverVisible = false">
+            取消
+          </UiButton>
+          <UiButton variant="primary" type="submit" :loading="submitting">
+            确认交付
+          </UiButton>
+        </div>
+      </form>
+    </UiDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import type { InquiryVO } from '@/api/shop/inquiry'
 import { advanceInquiry, closeInquiry, deliverInquiry, getInquiryPage } from '@/api/shop/inquiry'
-import ApphubTable from '@/components/ApphubTable/index.vue'
-import type { ApphubTableColumn } from '@/components/ApphubTable/types'
-import { dateTimeFormatter } from '@/utils/format'
 
 // 与路由 name 对齐（keep-alive 缓存键契约）
 defineOptions({ name: 'ShopInquiry' })
@@ -283,30 +389,16 @@ const STATUS_TABS = [
   { value: '', label: '全部' },
 ]
 
-const STATUS_META: Record<string, { label: string, type: 'success' | 'warning' | 'danger' | 'info' | 'primary' }> = {
-  pending: { label: '待跟进', type: 'warning' },
-  contacted: { label: '已联系', type: 'primary' },
-  quoted: { label: '已报价', type: 'primary' },
-  paid: { label: '待交付', type: 'primary' },
-  delivered: { label: '已交付', type: 'success' },
-  completed: { label: '已完成', type: 'success' },
-  closed: { label: '已关闭', type: 'info' },
+const STATUS_META: Record<string, { label: string, variant: 'success' | 'warning' | 'danger' | 'info' | 'neutral' }> = {
+  pending: { label: '待跟进', variant: 'warning' },
+  contacted: { label: '已联系', variant: 'info' },
+  quoted: { label: '已报价', variant: 'info' },
+  paid: { label: '待交付', variant: 'info' },
+  delivered: { label: '已交付', variant: 'success' },
+  completed: { label: '已完成', variant: 'success' },
+  closed: { label: '已关闭', variant: 'neutral' },
 }
 
-/** 流水线流失原因（可自创） */
-const CLOSE_REASONS = ['价格不合适', '已从别处买', '需求取消', '联系不上']
-
-const columns: ApphubTableColumn[] = [
-  { field: 'model', title: '模型需求', minWidth: 200, slot: 'model' },
-  { field: 'discountPermille', title: '报价折扣', width: 90, slot: 'discount' },
-  { field: 'monthlyCents', title: '月消耗额度', minWidth: 120, slot: 'monthly' },
-  { field: 'supplierShortName', title: '供应商', minWidth: 130, formatter: ({ row }) => `${row.supplierShortName}（${row.supplierCode}）` },
-  { field: 'contact', title: '联系方式', minWidth: 170, slot: 'contact' },
-  { field: 'company', title: '公司', minWidth: 120, formatter: ({ cellValue }) => cellValue || '-' },
-  { field: 'status', title: '状态', width: 90, slot: 'status' },
-  { field: 'lastAt', title: '最后动态', minWidth: 170, formatter: dateTimeFormatter },
-  { field: 'action', title: '操作', width: 80, fixed: 'right', slot: 'action' },
-]
 
 const loading = ref(false)
 const tableData = ref<InquiryVO[]>([])
@@ -333,6 +425,17 @@ const deliverForm = reactive({
   keyValidUntil: '',
   adminNote: '',
 })
+
+function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / queryParam.pageSize)))
+
+function switchTab(value: string): void {
+  queryParam.status = value
+  handleQuery()
+}
 
 onMounted(() => {
   loadTable()
@@ -368,12 +471,6 @@ function handleReset(): void {
 
 function handlePageChange(pageNo: number): void {
   queryParam.pageNo = pageNo
-  loadTable()
-}
-
-function handleSizeChange(pageSize: number): void {
-  queryParam.pageSize = pageSize
-  queryParam.pageNo = 1
   loadTable()
 }
 
