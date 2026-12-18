@@ -8,30 +8,33 @@
 <template>
   <input
     v-if="as !== 'select' && as !== 'textarea'"
+    v-bind="$attrs"
     :value="modelValue"
     :type="type"
     :placeholder="placeholder"
     :maxlength="maxlength"
     :disabled="disabled"
-    :class="cn(baseClasses, 'px-3')"
+    :class="cn(baseClasses, 'px-3', $attrs.class as string | undefined)"
     @input="onInput"
   >
   <select
     v-else-if="as === 'select'"
+    v-bind="$attrs"
     :value="modelValue"
     :disabled="disabled"
-    :class="cn(baseClasses, 'px-3')"
+    :class="cn(baseClasses, 'px-3', $attrs.class as string | undefined)"
     @change="onInput"
   >
     <slot />
   </select>
   <textarea
     v-else
+    v-bind="$attrs"
     :value="modelValue"
     :placeholder="placeholder"
     :maxlength="maxlength"
     :rows="rows ?? 3"
-    :class="cn(baseClasses, 'px-3 py-2')"
+    :class="cn(baseClasses, 'px-3 py-2', $attrs.class as string | undefined)"
     @input="onInput"
   />
 </template>
