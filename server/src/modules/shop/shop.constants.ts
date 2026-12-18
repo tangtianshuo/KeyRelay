@@ -81,14 +81,47 @@ export const QUOTE_DISCOUNT_MAX_PERMILLE = 1000
 /** 报价默认有效期（天） */
 export const QUOTE_DEFAULT_VALID_DAYS = 30
 
-/** 改价审计事件（shop_event.biz_type 取值） */
-export const SHOP_EVENT_BIZ_TYPE_QUOTE = 'quote'
-
 // ===== 模型状态 =====
 export const MODEL_STATUS = {
   ACTIVE: 'active',
   OFF: 'off',
 } as const
+
+// ===== 询价单状态（沿链前进或关闭，不回退——报价大厅与询价单设计 §4）=====
+export const INQUIRY_STATUS = {
+  PENDING: 'pending',
+  CONTACTED: 'contacted',
+  QUOTED: 'quoted',
+  PAID: 'paid',
+  DELIVERED: 'delivered',
+  COMPLETED: 'completed',
+  CLOSED: 'closed',
+} as const
+
+/** 状态推进的合法前驱（deliver 单独走交付事务） */
+export const INQUIRY_NEXT_STATUS: Record<string, string> = {
+  [INQUIRY_STATUS.PENDING]: INQUIRY_STATUS.CONTACTED,
+  [INQUIRY_STATUS.CONTACTED]: INQUIRY_STATUS.QUOTED,
+  [INQUIRY_STATUS.QUOTED]: INQUIRY_STATUS.PAID,
+  [INQUIRY_STATUS.DELIVERED]: INQUIRY_STATUS.COMPLETED,
+}
+
+/** 询价进行中状态（24h 去重口径：同会员同报价存在其一即拒绝重复提交） */
+export const INQUIRY_OPEN_STATUS: readonly string[] = [
+  INQUIRY_STATUS.PENDING,
+  INQUIRY_STATUS.CONTACTED,
+  INQUIRY_STATUS.QUOTED,
+  INQUIRY_STATUS.PAID,
+]
+
+/** 询价关闭原因选项（流失必填） */
+export const INQUIRY_CLOSE_REASONS = ['价格不合适', '已从别处买', '需求取消', '联系不上'] as const
+
+/** 改价审计事件（shop_event.biz_type 取值） */
+export const SHOP_EVENT_BIZ_TYPE_QUOTE = 'quote'
+
+/** 询价域事件（shop_event.biz_type 取值） */
+export const SHOP_EVENT_BIZ_TYPE_INQUIRY = 'inquiry'
 
 // ===== 商品状态（自营特例模式，保留不变）=====
 export const PRODUCT_STATUS = {

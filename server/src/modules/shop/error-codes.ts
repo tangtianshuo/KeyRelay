@@ -9,7 +9,7 @@ import { ErrorCode } from '../../common/errors/error-code'
 /**
  * shop 模块（模块段 007）分域错误码。
  *
- * 子域划分：001 供应商 / 002 商品 / 003 导入批次 / 004 卡密 / 005 订单 / 006 售后工单 / 007 模型库 / 008 报价；
+ * 子域划分：001 供应商 / 002 商品 / 003 导入批次 / 004 卡密 / 005 订单 / 006 售后工单 / 007 模型库 / 008 报价 / 009 询价；
  * 数值 = 模块段 3 × 10^8 + 子域号 × 10^5 + 序号（如 700100001）。
  */
 export const ShopErrorCode = {
@@ -101,4 +101,19 @@ export const ShopErrorCode = {
   QUOTE_STATUS_FORBIDDEN: new ErrorCode(700800006, '报价当前状态不允许该操作'),
   /** 有效期非法（须晚于当前时刻） */
   QUOTE_VALID_UNTIL_INVALID: new ErrorCode(700800007, '报价有效期须晚于当前时间'),
+  // ===== 子域 009：询价 =====
+  /** 报价当前不可询（暂停 / 过期 / 供应商主体非在售） */
+  INQUIRY_QUOTE_NOT_OPEN: new ErrorCode(700900001, '该报价当前不可询价，请选择其他在售报价'),
+  /** 24h 内重复询价（同会员同报价存在进行中询价单） */
+  INQUIRY_DUPLICATED: new ErrorCode(700900002, '您对该报价已有处理中的询价单，请勿重复提交'),
+  /** 联系方式缺失（微信 / 手机 / 邮箱至少一项） */
+  INQUIRY_CONTACT_REQUIRED: new ErrorCode(700900003, '联系方式至少填写一项（微信 / 手机 / 邮箱）'),
+  /** 询价单不存在（含越权访问统一文案） */
+  INQUIRY_NOT_EXISTS: new ErrorCode(700900004, '询价单不存在'),
+  /** 询价单状态不允许该操作（状态机违例 / 已交付不可关闭） */
+  INQUIRY_STATUS_FORBIDDEN: new ErrorCode(700900005, '询价单当前状态不允许该操作'),
+  /** 关闭原因缺失（流失必填） */
+  INQUIRY_CLOSE_REASON_REQUIRED: new ErrorCode(700900006, '关闭询价单须填写原因'),
+  /** 交付参数缺失（key / 折扣等） */
+  INQUIRY_DELIVER_PARAM_INVALID: new ErrorCode(700900007, '交付参数不完整'),
 } as const

@@ -11,6 +11,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import { QuoteCreateDto, QuoteExtendDto, QuoteUpdateDto } from './quote.dto'
 import type { QuoteSelfVo } from './quote.dto'
 import { QuoteService } from './quote.service'
+import { Public } from '../../../common/decorators/public.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { SkipSignature } from '../../../common/signature/decorators/skip-signature.decorator'
 import { CurrentMember, RequireMemberRole, type AuthMember } from '../../member/auth/current-member.decorator'
@@ -18,6 +19,7 @@ import { MemberAuthGuard } from '../../member/auth/member-auth.guard'
 import { SupplierService } from '../supplier/supplier.service'
 
 @ApiTags('商城门户-报价')
+@Public()
 @SkipSignature()
 @RequireMemberRole('supplier')
 @UseGuards(MemberAuthGuard)

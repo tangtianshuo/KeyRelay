@@ -18,6 +18,8 @@ import { CaseService } from './case/case.service'
 import { ShopCaseEntity } from './entities/case.entity'
 import { ShopEventEntity } from './entities/event.entity'
 import { ShopImportBatchEntity } from './entities/import-batch.entity'
+import { InquiryOrderEntity } from './entities/inquiry-order.entity'
+import { InquiryEntity } from './entities/inquiry.entity'
 import { ShopKeyEntity } from './entities/key.entity'
 import { ModelEntity } from './entities/model.entity'
 import { ShopOrderEntity } from './entities/order.entity'
@@ -25,6 +27,9 @@ import { ShopPaymentEntity } from './entities/payment.entity'
 import { ShopProductEntity } from './entities/product.entity'
 import { QuoteEntity } from './entities/quote.entity'
 import { ShopSupplierEntity } from './entities/supplier.entity'
+import { InquiryAdminController } from './inquiry/inquiry-admin.controller'
+import { InquiryService } from './inquiry/inquiry.service'
+import { StoreInquiryController } from './inquiry/store-inquiry.controller'
 import { KeyCipherService } from './key-cipher.service'
 import { ModelController } from './model/model.controller'
 import { ModelService } from './model/model.service'
@@ -58,6 +63,8 @@ import { SupplierService } from './supplier/supplier.service'
       ShopEventEntity,
       ModelEntity,
       QuoteEntity,
+      InquiryEntity,
+      InquiryOrderEntity,
       // 供应商运营分页补全会员昵称（只读）
       MemberEntity,
     ]),
@@ -73,6 +80,8 @@ import { SupplierService } from './supplier/supplier.service'
     ModelController,
     QuoteController,
     QuotePublicController,
+    InquiryAdminController,
+    StoreInquiryController,
   ],
   providers: [
     KeyCipherService,
@@ -82,6 +91,7 @@ import { SupplierService } from './supplier/supplier.service'
     CaseService,
     ModelService,
     QuoteService,
+    InquiryService,
     // 订单服务：PaymentModule 引用（核对交付在订单服务，渠道适配只处理协议——商城核心设计 §1 分工）
     OrderService,
   ],

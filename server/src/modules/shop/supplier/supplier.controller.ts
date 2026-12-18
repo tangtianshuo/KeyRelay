@@ -11,11 +11,13 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger'
 import type { SupplierProfileVo } from './supplier.dto'
 import { SupplierProfileUpdateDto } from './supplier.dto'
 import { SupplierService } from './supplier.service'
+import { Public } from '../../../common/decorators/public.decorator'
 import { SkipSignature } from '../../../common/signature/decorators/skip-signature.decorator'
 import { CurrentMember, RequireMemberRole, type AuthMember } from '../../member/auth/current-member.decorator'
 import { MemberAuthGuard } from '../../member/auth/member-auth.guard'
 
 @ApiTags('商城门户-供应商')
+@Public()
 @SkipSignature()
 @RequireMemberRole('supplier')
 @UseGuards(MemberAuthGuard)

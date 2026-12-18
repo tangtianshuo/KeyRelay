@@ -45,6 +45,12 @@ export const shopRoutes: RouteRecordRaw[] = [
         meta: { title: '支付异常', icon: 'warning', permission: 'shop:order:query', keepAlive: true },
       },
       {
+        path: 'inquiry',
+        name: 'ShopInquiry',
+        component: () => import('@/views/shop/inquiry/index.vue'),
+        meta: { title: '询价跟进', icon: 'order', permission: 'shop:inquiry:manage', keepAlive: true },
+      },
+      {
         path: 'case',
         name: 'ShopCase',
         component: () => import('@/views/shop/case/index.vue'),

@@ -27,8 +27,14 @@
           <RouterLink class="portal-nav-link" to="/">
             首页
           </RouterLink>
+          <RouterLink class="portal-nav-link" to="/hall">
+            报价大厅
+          </RouterLink>
           <RouterLink class="portal-nav-link" to="/my/orders">
             我的订单
+          </RouterLink>
+          <RouterLink class="portal-nav-link" to="/my/inquiries">
+            我的询价
           </RouterLink>
           <RouterLink class="portal-nav-link" to="/my/cases">
             售后工单

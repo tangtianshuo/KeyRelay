@@ -11,7 +11,9 @@ import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import Cases from '@/views/cases/index.vue'
 import Checkout from '@/views/checkout/index.vue'
+import Hall from '@/views/hall/index.vue'
 import Home from '@/views/home/index.vue'
+import MyInquiries from '@/views/inquiries/index.vue'
 import Login from '@/views/login/index.vue'
 import MyOrders from '@/views/orders/index.vue'
 import PayResult from '@/views/pay-result/index.vue'
@@ -47,6 +49,19 @@ const routes: RouteRecordRaw[] = [
     name: 'Register',
     component: Register,
     meta: { title: 'KeyRelay - 会员注册' },
+  },
+  {
+    // 报价大厅（公开浏览，未登录可看；询价动作在页内按登录态分流）
+    path: '/hall',
+    name: 'QuoteHall',
+    component: Hall,
+    meta: { title: 'KeyRelay - 报价大厅' },
+  },
+  {
+    path: '/my/inquiries',
+    name: 'MyInquiries',
+    component: MyInquiries,
+    meta: { title: 'KeyRelay - 我的询价', requiresAuth: true, role: 'buyer' },
   },
   {
     path: '/register-supplier',

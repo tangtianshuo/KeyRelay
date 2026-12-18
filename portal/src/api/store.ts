@@ -168,3 +168,143 @@ export function getPayState(orderNo: string): Promise<PayStateVo> {
 export function mockSettleOrder(orderNo: string): Promise<{ ok: boolean }> {
   return request('/api/pay/mock/settle', { method: 'POST', body: { orderNo } })
 }
+
+// ===== 报价大厅（公开白名单）与询价（登录采购人——报价大厅与询价单设计 §5）=====
+
+/** 报价大厅卡片（公开白名单 VO：供应商只出编号与简称，绝无真名 / 联系方式 / 内部备注） */
+export interface HallQuoteVo {
+  id: string
+  modelId: string
+  vendor: string
+  modelName: string
+  modelDisplayName: string
+  sourceType: string
+  cloudVendor: string
+  region: string
+  /** 折扣千分比（350 = 3.5 折；大厅只显折扣不显折后价——平台不维护官方价目） */
+  discountPermille: number
+  taxIncluded: boolean
+  supplierCode: string
+  supplierShortName: string
+  canSupplyKey: boolean
+  overseasAvailable: boolean
+  corpPay: boolean
+  invoiceType: string
+  leadTime: string
+  publicNote: string
+  updateTime: string
+  validUntil: string
+}
+
+export interface HallQuotePage {
+  list: HallQuoteVo[]
+  total: number
+}
+
+/** 大厅筛选条件（全部可选；折扣区间为千分比边界） */
+export interface HallQuoteQuery {
+  vendor?: string
+  sourceType?: string
+  cloudVendor?: string
+  region?: string
+  discountMin?: number
+  discountMax?: number
+  keyword?: string
+  overseasOnly?: boolean
+  pageNo: number
+  pageSize: number
+}
+
+/** 报价大厅分页（公开接口，未登录可浏览；分页硬上限 50/页防爬） */
+export function getHallQuotes(query: HallQuoteQuery): Promise<HallQuotePage> {
+  const q = new URLSearchParams({
+    pageNo: String(query.pageNo),
+    pageSize: String(query.pageSize),
+  })
+  if (query.vendor) q.set('vendor', query.vendor)
+  if (query.sourceType) q.set('sourceType', query.sourceType)
+  if (query.cloudVendor) q.set('cloudVendor', query.cloudVendor)
+  if (query.region) q.set('region', query.region)
+  if (query.discountMin !== undefined) q.set('discountMin', String(query.discountMin))
+  if (query.discountMax !== undefined) q.set('discountMax', String(query.discountMax))
+  if (query.keyword?.trim()) q.set('keyword', query.keyword.trim())
+  // 海外可用为供应商级标签：前端置高优先直供 / 海外过滤时叠加关键字语义有限，
+  // P0 服务端支持 vendor / sourceType / region / 折扣区间 / 关键字；海外可用与标签筛选本地过滤
+  return request(`/api/store/quotes?${q.toString()}`, { skipAuthRetry: true })
+}
+
+/** 询价提交入参（联系方式三选一以上；月消耗按官方原价计） */
+export interface InquiryCreatePayload {
+  quoteId: string
+  monthlyCents: number
+  contactWx?: string
+  contactPhone?: string
+  contactEmail?: string
+  company?: string
+  note?: string
+  expectDelivery?: string
+}
+
+/** 提交询价（登录采购人；24h 去重——同报价进行中询价返回业务码） */
+export function createInquiry(payload: InquiryCreatePayload): Promise<{ id: string }> {
+  return request('/api/store/inquiries', { method: 'POST', body: payload })
+}
+
+/** 我的询价行（白名单：无内部备注与成本折扣；供应商脱敏为编号简称） */
+export interface InquiryVo {
+  id: string
+  quoteId: string
+  modelId: string
+  modelName: string
+  modelDisplayName: string
+  vendor: string
+  sourceType: string
+  cloudVendor: string
+  region: string
+  discountPermille: number
+  supplierCode: string
+  supplierShortName: string
+  monthlyCents: number
+  company: string
+  note: string
+  expectDelivery: string
+  status: string
+  closedReason: string | null
+  lastAt: string
+  createTime: string
+}
+
+export interface InquiryPage {
+  list: InquiryVo[]
+  total: number
+}
+
+/** 我的询价分页 */
+export function getInquiryPage(params: { pageNo: number, pageSize: number, status?: string }): Promise<InquiryPage> {
+  const q = new URLSearchParams({ pageNo: String(params.pageNo), pageSize: String(params.pageSize) })
+  if (params.status) q.set('status', params.status)
+  return request(`/api/store/inquiries?${q.toString()}`)
+}
+
+/** 交付信息（key 明文实时解密——详情响应 no-store；不含成本折扣与内部备注） */
+export interface InquiryDelivery {
+  apiKey: string
+  baseUrl: string
+  quantity: number
+  /** 实际成交折扣（千分比，对客） */
+  ratePermille: number
+  keyValidUntil: string | null
+  filledAt: string
+}
+
+export interface InquiryDetail extends InquiryVo {
+  contactWx: string
+  contactPhone: string
+  contactEmail: string
+  delivery: InquiryDelivery | null
+}
+
+/** 询价详情（已交付附 key 明文；响应 no-store） */
+export function getInquiryDetail(id: string): Promise<InquiryDetail> {
+  return request(`/api/store/inquiries/${id}`)
+}

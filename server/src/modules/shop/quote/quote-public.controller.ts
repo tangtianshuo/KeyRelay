@@ -10,9 +10,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import type { QuotePublicVo } from './quote.dto'
 import { QuoteService } from './quote.service'
+import { Public } from '../../../common/decorators/public.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 
 @ApiTags('商城公开-报价大厅')
+@Public()
 @Controller('store/quotes')
 export class QuotePublicController {
   constructor(private readonly quoteService: QuoteService) {}
