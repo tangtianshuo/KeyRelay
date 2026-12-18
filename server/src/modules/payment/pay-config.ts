@@ -70,7 +70,9 @@ export function isWechatPublicKeyMode(config: WechatPayChannelConfig): boolean {
 
 /**
  * 装配纪律（P10）：生产「两渠道全未配」或「部分填写」均视为配置错误；
- * ALLOW_CHANNEL_FALLBACK=true 仅豁免「全未配置」（资质报备未齐窗口期降级 mock 运行），部分填写仍 fail-fast。
+ * ALLOW_CHANNEL_FALLBACK=true 仅豁免「全未配置」（资质报备未齐窗口期允许启动，但生产不注册
+ * mock——两渠道均不可用，仅浏览 / 入驻等非支付功能开放；需 mock 全链路请以非 production 环境运行），
+ * 部分填写仍 fail-fast。
  * 返回错误描述；null 表示装配合法。
  */
 export function validateChannelAssembly(
@@ -86,7 +88,7 @@ export function validateChannelAssembly(
     // 全未配置：生产默认拒绝；显式降级开关豁免（DEP-5 窗口期）
     return allowFallback
       ? null
-      : '生产环境两支付渠道均未配置（WECHAT_PAY_* / ALIPAY_*）。若处于资质报备未齐的窗口期，可临时开启 ALLOW_CHANNEL_FALLBACK=true 显式降级 mock 运行'
+      : '生产环境两支付渠道均未配置（WECHAT_PAY_* / ALIPAY_*）。资质报备未齐的窗口期可临时开启 ALLOW_CHANNEL_FALLBACK=true 允许启动（生产不注册 mock，支付渠道不可用，仅开放非支付功能）；mock 全链路演练请使用非 production 环境'
   }
   if (!wechatReady || !alipayReady) {
     // 部分填写属于配置错误，任何开关都不豁免（防呆：配一半比不配更危险）

@@ -49,7 +49,7 @@ function makeStubs(options: { existingFingerprints?: string[] } = {}) {
     productRepository as never,
     cipher,
   )
-  return { service, batchRepository, keyRepository, productRepository, savedBatches, insertedKeys }
+  return { service, cipher, batchRepository, keyRepository, productRepository, savedBatches, insertedKeys }
 }
 
 function makeDto(keys: string[], requestNo = 'req-001') {
@@ -101,7 +101,7 @@ describe('BatchService 导入（卡密入库安全与去重契约）', () => {
 
   it('库内同体系指纹应按跨商品重复拒绝并定位行号', async () => {
     // 用同一 cipher 实例计算既有库指纹（模拟同体系内已入库的码）
-    const fp = stubs.service.cipher.fingerprint('EXISTS-KEY-0001')
+    const fp = stubs.cipher.fingerprint('EXISTS-KEY-0001')
     stubs.keyRepository.find.mockResolvedValue([{ fingerprint: fp }])
     const result = await stubs.service.import('s1', 'p1', 'm1', makeDto([
       'EXISTS-KEY-0001',
