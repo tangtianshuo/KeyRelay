@@ -1,4 +1,5 @@
-// 全链路购买验收（真实后端 + 真实库）：API 准备「供应商入驻 → 审核 → 商品上架 → 卡密导入」数据，
+// 全链路购买验收（真实后端 + 真实库）：API 准备「供应商注册即开通 → 商品上架 → 卡密导入」数据
+// （角色拆分后供应商与买家是两个账号；自营商品链路沿用审核定价），
 // 浏览器验收买家「目录 → 详情 → 下单 → 模拟支付 → 取码」与运营「订单可见」两条链路——
 // 规划 M2 验收要求「另跑 Playwright 的采购、供货和运营流程」。无库环境（后端不可达）自动跳过。
 import type { APIRequestContext, Page } from '@playwright/test'
@@ -53,11 +54,22 @@ test.describe('全链路购买（真实后端）', () => {
   let ready = false
   let adminToken: string
   let buyerToken: string
+  let supplierToken: string
   let productId = ''
   let retailPrice = 1200
   const buyerId = `e2ebuyer${Math.random().toString(36).slice(2, 8)}`.slice(0, 24)
   const buyerPassword = 'Buyer1234xx'
+  const supplierId = `e2esupp${Math.random().toString(36).slice(2, 8)}`.slice(0, 24)
   let cardPlain = ''
+
+  /** 供应商注册即开通（无审核）：register-supplier 单事务建会员与主体 */
+  async function apiRegisterSupplier(request: APIRequestContext, identifier: string, password: string): Promise<string> {
+    const reg = await apiJson(request, '', 'POST', '/member/auth/register-supplier', {
+      type: 'password', identifier, credential: password, contactPhone: '13800000000', nickname: '演练供应商',
+    })
+    expect(reg.code, `供应商注册应成功：${reg.message}`).toBe(0)
+    return (reg.data as { accessToken: string }).accessToken
+  }
 
   test.beforeAll(async ({ request }) => {
     ready = await backendReady(request)
@@ -65,16 +77,15 @@ test.describe('全链路购买（真实后端）', () => {
       return
     adminToken = await apiLoginAdmin(request)
     buyerToken = await apiRegisterMember(request, buyerId, buyerPassword)
+    supplierToken = await apiRegisterSupplier(request, supplierId, 'Supplier1234xx')
 
-    // 供应商入驻（买家甲兼任供应商主体）→ 运营审核通过
-    await apiJson(request, buyerToken, 'POST', '/supply/applications', { displayName: `演练供应商${Date.now() % 10000}`, contactNote: 'e2e 演练' })
-    const me = await apiJson(request, buyerToken, 'GET', '/supply/me')
-    const supplierId = (me.data as { id: string }).id
-    const review = await apiJson(request, adminToken, 'PUT', `/shop/suppliers/${supplierId}/review`, { decision: 'approved' })
-    expect(review.code).toBe(0)
+    // 平台先录模型字典（报价引用前置，自营商品链路不依赖；此处建一条保证模型库非空供后续用例复用）
+    await apiJson(request, adminToken, 'POST', '/shop/models', {
+      vendor: 'E2E厂商', name: `e2e-model-${Date.now() % 100000}`, displayName: 'e2e 演练模型',
+    })
 
-    // 创建商品 → 提交审核 → 运营定价（通过审核）→ 上架 → 导入两枚卡密
-    const created = await apiJson(request, buyerToken, 'POST', '/supply/products', {
+    // 供应商创建商品 → 提交审核 → 运营定价（通过审核）→ 上架 → 导入两枚卡密（注册即开通，无入驻审核环节）
+    const created = await apiJson(request, supplierToken, 'POST', '/supply/products', {
       title: `e2e 演练商品 ${Date.now() % 100000}`,
       category: '演练',
       redemptionFamily: `e2e-${Date.now()}`,
@@ -84,12 +95,12 @@ test.describe('全链路购买（真实后端）', () => {
     })
     expect(created.code).toBe(0)
     productId = (created.data as { id: string }).id
-    await apiJson(request, buyerToken, 'POST', `/supply/products/${productId}/submit`)
+    await apiJson(request, supplierToken, 'POST', `/supply/products/${productId}/submit`)
     const priced = await apiJson(request, adminToken, 'PUT', `/shop/products/${productId}/review`, { decision: 'approved', retailPrice })
     expect(priced.code).toBe(0)
-    await apiJson(request, buyerToken, 'POST', `/supply/products/${productId}/on-sale`)
+    await apiJson(request, supplierToken, 'POST', `/supply/products/${productId}/on-sale`)
     cardPlain = `E2E-CARD-${Math.random().toString(36).slice(2, 10).toUpperCase()}`
-    const batch = await apiJson(request, buyerToken, 'POST', `/supply/products/${productId}/batches`, {
+    const batch = await apiJson(request, supplierToken, 'POST', `/supply/products/${productId}/batches`, {
       keys: [cardPlain, `E2E-CARD-${Math.random().toString(36).slice(2, 10).toUpperCase()}`],
       supplyPrice: 600,
       requestNo: `e2e-batch-${Date.now()}`,

@@ -87,6 +87,11 @@
         {{ submitting ? '注册中…' : '注册' }}
       </button>
       <p class="portal-login-hint">
+        想在平台供货？<RouterLink class="portal-inline-link" to="/register-supplier">
+          供应商入驻注册
+        </RouterLink>
+      </p>
+      <p class="portal-login-hint">
         已有账号？<RouterLink class="portal-inline-link" :to="loginLink">
           直接登录
         </RouterLink>
@@ -124,7 +129,7 @@ const submitting = ref(false)
 /** 回跳地址：仅接受站内相对路径（与登录页同一防开放跳转约定） */
 const redirectPath = computed(() => {
   const target = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-  return target.startsWith('/') && !target.startsWith('//') ? target : '/workbench'
+  return target.startsWith('/') && !target.startsWith('//') ? target : '/'
 })
 
 const loginLink = computed(() => {
@@ -147,7 +152,7 @@ async function handleRegister() {
   submitting.value = true
   try {
     await authStore.register(account.value, password.value, nickname.value)
-    // 注册即登录：进入供应商工作台（带 redirect 时回到原目标）
+    // 注册即登录（role=buyer 采购账号）：回到采购区首页（带 redirect 时回到原目标）
     await router.push(redirectPath.value)
   } catch (error) {
     submitError.value = resolveErrorMessage(error, '注册失败，请稍后重试')

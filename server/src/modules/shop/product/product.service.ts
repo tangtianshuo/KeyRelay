@@ -133,7 +133,7 @@ export class ProductService {
     const counts = await this.loadKeyCounts(list.map(p => p.id))
     const supplier = await this.supplierRepository.findOne({ where: { id: supplierId } })
     return {
-      list: list.map(p => this.toManageVo(p, counts.get(p.id) ?? null, supplier?.displayName ?? null)),
+      list: list.map(p => this.toManageVo(p, counts.get(p.id) ?? null, supplier?.shortName ?? null)),
       total,
     }
   }
@@ -143,7 +143,7 @@ export class ProductService {
     const product = await this.getOwnedProduct(supplierId, productId)
     const counts = await this.loadKeyCounts([productId])
     const supplier = await this.supplierRepository.findOne({ where: { id: supplierId } })
-    return this.toManageVo(product, counts.get(productId) ?? null, supplier?.displayName ?? null)
+    return this.toManageVo(product, counts.get(productId) ?? null, supplier?.shortName ?? null)
   }
 
   // ===== 运营侧 =====
@@ -168,7 +168,7 @@ export class ProductService {
     const suppliers = list.length > 0
       ? await this.supplierRepository.find({ where: { id: In([...new Set(list.map(p => p.supplierId))]) } })
       : []
-    const nameMap = new Map(suppliers.map(s => [s.id, s.displayName]))
+    const nameMap = new Map(suppliers.map(s => [s.id, s.shortName]))
     return {
       list: list.map(p => this.toManageVo(p, counts.get(p.id) ?? null, nameMap.get(p.supplierId) ?? null)),
       total,
@@ -240,7 +240,7 @@ export class ProductService {
     const suppliers = list.length > 0
       ? await this.supplierRepository.find({ where: { id: In([...new Set(list.map(p => p.supplierId))]) } })
       : []
-    const nameMap = new Map(suppliers.map(s => [s.id, s.displayName]))
+    const nameMap = new Map(suppliers.map(s => [s.id, s.shortName]))
     return {
       list: list.map(p => this.toStoreVo(p, nameMap.get(p.supplierId) ?? '', stockIds.has(p.id))),
       total,
@@ -257,7 +257,7 @@ export class ProductService {
     }
     const stockIds = await this.loadInStockIds([productId])
     const supplier = await this.supplierRepository.findOne({ where: { id: product.supplierId } })
-    return this.toStoreVo(product, supplier?.displayName ?? '', stockIds.has(productId))
+    return this.toStoreVo(product, supplier?.shortName ?? '', stockIds.has(productId))
   }
 
   /** 买家下单前置校验：在售且零售价就绪，返回商品（M2 下单事务复用） */

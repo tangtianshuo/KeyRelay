@@ -14,7 +14,7 @@ import { OrderService } from './order.service'
 import { Public } from '../../../common/decorators/public.decorator'
 import type { PageResult } from '../../../common/interfaces/page-result.interface'
 import { SkipSignature } from '../../../common/signature/decorators/skip-signature.decorator'
-import { CurrentMember, type AuthMember } from '../../member/auth/current-member.decorator'
+import { CurrentMember, RequireMemberRole, type AuthMember } from '../../member/auth/current-member.decorator'
 import { MemberAuthGuard } from '../../member/auth/member-auth.guard'
 import type { MemberCaseVo } from '../case/case.dto'
 import { CreateCaseDto } from '../case/case.dto'
@@ -23,6 +23,7 @@ import { CaseService } from '../case/case.service'
 @ApiTags('商城买家')
 @Public()
 @SkipSignature()
+@RequireMemberRole('buyer')
 @UseGuards(MemberAuthGuard)
 @Controller('store')
 export class OrderController {

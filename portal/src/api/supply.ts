@@ -2,22 +2,181 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: 供应商门户接口：入驻申请 / 自视角主体、商品 CRUD 与状态流转、卡密批次导入与查看（会员会话，服务端反查主体——商城核心设计 §3.3）
+ * 描述: 供应商门户接口：入驻申请 / 自视角主体、商品 CRUD 与状态流转、卡密批次导入与查看（会员会话 + supplier 角色强校验——供应商端重新设计 §5；自营商品 API 保留为平台自营特例）
  */
 import { request } from './http'
 
-/** 供应商自视角出参（无主体时 status=none；不含运营内部信息） */
-export interface SupplierSelfVo {
-  id: string | null
-  displayName: string | null
+/** 供应商资料出参（资质 / 联系方式 / 售卖能力全量；不含管理员内部备注——可见性红线） */
+export interface SupplierProfileVo {
+  id: string
+  code: string
+  shortName: string
+  subjectType: string
+  corpName: string
+  creditCode: string
+  licenseUrl: string
+  legalPerson: string
+  corpRegion: string
+  personName: string
+  personIdLast4: string
+  licenseExpiresAt: string | null
+  contactWx: string
+  contactPhone: string
+  contactEmail: string
+  contactTg: string
+  contactBackup: string
+  keySourceTypes: string[]
+  cloudVendors: string[]
+  versions: string
+  overseasAvailable: boolean
+  canSupplyKey: boolean
+  leadTime: string
+  corpPay: boolean
+  invoiceType: string
+  invoiceRatePermille: number | null
+  settleMode: string
+  prepayPermille: number | null
+  prepayThresholdCents: number | null
+  creditDays: number | null
+  minMonthlyCents: number | null
   status: string
-  rejectReason: string | null
+  createTime: string
 }
 
-/** 入驻申请入参（联系说明仅运营可见） */
-export interface SupplierApplyPayload {
+/** 资料更新入参（分组增量合并：未传字段服务端不动） */
+export type SupplierProfileUpdatePayload = Partial<{
+  shortName: string
+  subjectType: '' | 'corp' | 'person'
+  corpName: string
+  creditCode: string
+  licenseUrl: string
+  legalPerson: string
+  corpRegion: string
+  personName: string
+  personIdLast4: string
+  licenseExpiresAt: string | null
+  contactWx: string
+  contactPhone: string
+  contactEmail: string
+  contactTg: string
+  contactBackup: string
+  keySourceTypes: string[]
+  cloudVendors: string[]
+  versions: 'cn' | 'overseas' | 'both'
+  overseasAvailable: boolean
+  canSupplyKey: boolean
+  leadTime: string
+  corpPay: boolean
+  invoiceType: 'none' | 'normal' | 'special'
+  invoiceRatePermille: number
+  settleMode: 'cash' | 'prepay' | 'credit'
+  prepayPermille: number
+  prepayThresholdCents: number
+  creditDays: number
+  minMonthlyCents: number
+}>
+
+/** 我的供应商资料 */
+export function getSupplierProfile(): Promise<SupplierProfileVo> {
+  return request('/api/supply/profile')
+}
+
+/** 更新我的资料（改动即时生效；联系方式至少保留一项） */
+export function updateSupplierProfile(payload: SupplierProfileUpdatePayload): Promise<SupplierProfileVo> {
+  return request('/api/supply/profile', { method: 'PUT', body: payload })
+}
+
+/** 报价出参（供应商视角；含模型信息与有效期倒计时） */
+export interface QuoteSelfVo {
+  id: string
+  modelId: string
+  modelName: string
+  modelDisplayName: string
+  vendor: string
+  sourceType: string
+  cloudVendor: string
+  region: string
+  discountPermille: number
+  taxIncluded: boolean
+  status: string
+  validUntil: string
+  publicNote: string
+  updateTime: string
+}
+
+/** 报价新增入参（字段齐全即上架无审核：模型在库 / 云厂商必填 / 折扣千分比边界） */
+export interface QuoteCreatePayload {
+  modelId: string
+  sourceType: 'direct' | 'cloud'
+  cloudVendor?: string
+  region: 'cn' | 'overseas'
+  /** 折扣千分比（350 = 3.5 折；前端录入 0.35 换算） */
+  discountPermille: number
+  taxIncluded?: boolean
+  validDays?: number
+  publicNote?: string
+}
+
+/** 报价修改入参（改价即时生效并留审计） */
+export interface QuoteUpdatePayload {
+  discountPermille?: number
+  taxIncluded?: boolean
+  publicNote?: string
+}
+
+export interface QuotePage {
+  list: QuoteSelfVo[]
+  total: number
+}
+
+/** 我的报价分页（在售 / 暂停 / 已过期筛选） */
+export function getQuotePage(params: { pageNo: number, pageSize: number, status?: string }): Promise<QuotePage> {
+  const query = new URLSearchParams({
+    pageNo: String(params.pageNo),
+    pageSize: String(params.pageSize),
+  })
+  if (params.status) {
+    query.set('status', params.status)
+  }
+  return request(`/api/supply/quotes?${query.toString()}`)
+}
+
+/** 模型选项（新增报价时从平台模型库选择；不允许自由输入） */
+export interface ModelOption {
+  id: string
+  vendor: string
+  name: string
   displayName: string
-  contactNote?: string
+}
+
+/** 可选模型清单（在库模型字典：新增报价从平台模型库选择） */
+export function listSelectableModels(): Promise<ModelOption[]> {
+  return request('/api/supply/quotes/models')
+}
+
+/** 新增报价（成功即上架大厅） */
+export function createQuote(payload: QuoteCreatePayload): Promise<QuoteSelfVo> {
+  return request('/api/supply/quotes', { method: 'POST', body: payload })
+}
+
+/** 修改报价（折扣 / 含税 / 可见备注；过期态须先延期） */
+export function updateQuote(id: string, payload: QuoteUpdatePayload): Promise<QuoteSelfVo> {
+  return request(`/api/supply/quotes/${id}`, { method: 'PUT', body: payload })
+}
+
+/** 暂停报价（大厅即时下架） */
+export function pauseQuote(id: string): Promise<void> {
+  return request(`/api/supply/quotes/${id}/pause`, { method: 'POST' })
+}
+
+/** 重新上架（有效期未过方可） */
+export function resumeQuote(id: string): Promise<void> {
+  return request(`/api/supply/quotes/${id}/resume`, { method: 'POST' })
+}
+
+/** 延长有效期（过期报价延期即复活在售） */
+export function extendQuote(id: string, days: number): Promise<void> {
+  return request(`/api/supply/quotes/${id}/extend`, { method: 'POST', body: { days } })
 }
 
 /** 卡密状态计数（商品行内联） */
@@ -89,16 +248,6 @@ export interface BatchImportPayload {
   supplyPrice: number
   expiresAt?: string
   requestNo: string
-}
-
-/** 我的供应商主体与状态 */
-export function getSupplierSelf(): Promise<SupplierSelfVo> {
-  return request('/api/supply/me')
-}
-
-/** 入驻申请（一会员一份；pending / rejected / disabled 可更新资料重新进入待审） */
-export function applySupplier(payload: SupplierApplyPayload): Promise<SupplierSelfVo> {
-  return request('/api/supply/applications', { method: 'POST', body: payload })
 }
 
 /** 我的商品分页（keyword 名称匹配） */

@@ -1,8 +1,9 @@
 <!--
   作者: Void
-  创建: 2026-12-17
+  创建: 2026-12-18
 
-  描述: 供应商入驻审核页：关键字搜索 + 状态筛选 + 分页列表 + 入驻审核弹窗（通过 / 驳回 / 停用）
+  描述: 供应商管理页（v2 报价分发模式）：台账搜索 + 状态筛选 + 分页列表 + 状态管控弹窗
+  （暂停 / 恢复 / 拉黑 / 解除——入驻审核已取消，闸门后移；供应商端重新设计 §7）
 -->
 <template>
   <div class="page-container">
@@ -11,7 +12,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="queryParam.keyword"
-            placeholder="展示名 / 会员昵称模糊匹配"
+            placeholder="编号 / 简称 / 企业名 / 会员昵称"
             clearable
             @keyup.enter="handleQuery"
           />
@@ -50,17 +51,14 @@
           </el-tag>
           <span v-else>{{ row.status }}</span>
         </template>
-        <template #rejectReason="{ row }">
-          {{ row.rejectReason ?? '-' }}
-        </template>
         <template #action="{ row }">
           <el-button
-            v-hasPermi="'shop:supplier:review'"
+            v-hasPermi="'shop:supplier:manage'"
             link
             type="primary"
-            @click="openReview(row)"
+            @click="openStatus(row)"
           >
-            审核
+            管控
           </el-button>
         </template>
       </ApphubTable>
@@ -77,7 +75,7 @@
       />
     </el-card>
 
-    <SupplierReviewDialog ref="reviewDialogRef" @saved="loadTable" />
+    <SupplierStatusDialog ref="statusDialogRef" @saved="loadTable" />
   </div>
 </template>
 
@@ -89,7 +87,7 @@ import { getSupplierPage } from '@/api/shop/supplier'
 import ApphubTable from '@/components/ApphubTable/index.vue'
 import type { ApphubTableColumn } from '@/components/ApphubTable/types'
 import { dateTimeFormatter } from '@/utils/format'
-import SupplierReviewDialog from '@/views/shop/supplier/components/SupplierReviewDialog.vue'
+import SupplierStatusDialog from '@/views/shop/supplier/components/SupplierStatusDialog.vue'
 import { SUPPLIER_STATUS_META, SUPPLIER_STATUS_OPTIONS } from '@/views/shop/supplier/status'
 
 // 与路由 name 对齐（keep-alive 缓存键契约）
@@ -97,13 +95,14 @@ defineOptions({ name: 'ShopSupplier' })
 
 /** 列定义（field 即列宽 / 列序持久化标识，设计见 docs/前端/表格组件设计.md） */
 const columns: ApphubTableColumn[] = [
-  { field: 'displayName', title: '展示名', minWidth: 140 },
-  { field: 'memberNickname', title: '会员昵称', minWidth: 120, formatter: ({ cellValue }) => cellValue ?? '-' },
+  { field: 'code', title: '编号', width: 80 },
+  { field: 'shortName', title: '公开简称', minWidth: 140 },
+  { field: 'corpName', title: '企业名', minWidth: 140, formatter: ({ cellValue }) => cellValue || '-' },
+  { field: 'memberNickname', title: '会员昵称', minWidth: 110, formatter: ({ cellValue }) => cellValue ?? '-' },
+  { field: 'contactPhone', title: '手机号', minWidth: 130, formatter: ({ cellValue }) => cellValue || '-' },
   { field: 'status', title: '状态', width: 90, slot: 'status' },
-  { field: 'rejectReason', title: '驳回原因', minWidth: 160, slot: 'rejectReason' },
-  { field: 'reviewedAt', title: '审核时间', minWidth: 170, formatter: dateTimeFormatter },
-  { field: 'createTime', title: '申请时间', minWidth: 170, formatter: dateTimeFormatter },
-  { field: 'action', title: '操作', width: 110, fixed: 'right', slot: 'action' },
+  { field: 'createTime', title: '入驻时间', minWidth: 170, formatter: dateTimeFormatter },
+  { field: 'action', title: '操作', width: 90, fixed: 'right', slot: 'action' },
 ]
 
 const loading = ref(false)
@@ -128,7 +127,7 @@ const displayData = computed(() => {
   return tableData.value.filter(row => row.status === queryParam.status)
 })
 
-const reviewDialogRef = ref<InstanceType<typeof SupplierReviewDialog>>()
+const statusDialogRef = ref<InstanceType<typeof SupplierStatusDialog>>()
 
 onMounted(() => {
   loadTable()
@@ -172,7 +171,7 @@ function handleSizeChange(pageSize: number): void {
   loadTable()
 }
 
-function openReview(supplier: SupplierVO): void {
-  reviewDialogRef.value?.open(supplier)
+function openStatus(supplier: SupplierVO): void {
+  statusDialogRef.value?.open(supplier)
 }
 </script>

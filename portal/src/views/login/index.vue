@@ -57,7 +57,10 @@
       </button>
       <p class="portal-login-hint">
         还没有账号？<RouterLink class="portal-inline-link" :to="registerLink">
-          注册新账号
+          注册采购账号
+        </RouterLink>
+        <RouterLink class="portal-inline-link" to="/register-supplier">
+          供应商入驻
         </RouterLink>
       </p>
     </form>
@@ -113,7 +116,9 @@ async function handleLogin() {
   submitting.value = true
   try {
     await authStore.login(account.value, password.value)
-    await router.push(redirectPath.value)
+    // 登录分流（角色定型互斥）：供应商落工作台、采购人按回跳或首页
+    const target = authStore.isSupplier ? '/workbench' : redirectPath.value
+    await router.push(target)
   } catch (error) {
     submitError.value = resolveErrorMessage(error, '登录失败，请稍后重试')
   } finally {

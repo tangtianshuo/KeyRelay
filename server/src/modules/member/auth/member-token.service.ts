@@ -17,9 +17,11 @@ import { REFRESH_STATUS } from '../member.constants'
 /** member 域 JwtService 实例注入 token（与 system 域 global JwtService 隔离，两套信任域互不可串） */
 export const MEMBER_JWT = Symbol('MEMBER_JWT')
 
-/** access token 载荷声明（{ sub: memberId }，角色权限概念在 member 域不存在） */
+/** access token 载荷声明（{ sub, role }；role 仅端侧分流展示用，鉴权一律以库中 member.role 为准） */
 export interface MemberAccessPayload {
   sub: string
+  /** 会员角色：buyer / supplier（注册定型） */
+  role?: string
   refreshTokenHash?: string
 }
 
@@ -29,6 +31,8 @@ export interface TokenPairVo {
   refreshToken: string
   /** access token 有效期（秒），客户端据此排期刷新 */
   expiresIn: number
+  /** 会员角色（端侧登录分流：buyer → 采购区 / supplier → 供应商区） */
+  role: string
 }
 
 @Injectable()
@@ -40,9 +44,9 @@ export class MemberTokenService {
     private readonly configService: ConfigService,
   ) {}
 
-  /** 签发 access token：声明只放身份标识（角色权限概念在 member 域不存在） */
-  async signAccessToken(memberId: string, refreshTokenHash?: string): Promise<string> {
-    return this.jwtService.signAsync({ sub: memberId, refreshTokenHash })
+  /** 签发 access token：身份标识 + 角色（role 仅供端侧分流展示，鉴权以库中为准） */
+  async signAccessToken(memberId: string, role: string, refreshTokenHash?: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: memberId, role, refreshTokenHash })
   }
 
   /** 验签 access token：验签失败 / 过期 / 声明缺失抛错，由 Guard 按 0043005 语义统一处理 */
@@ -65,7 +69,7 @@ export class MemberTokenService {
   }
 
   /** 签发令牌对：落 refresh 行 + 签 access token（有效期与 JwtService 实例配置同源，不漂移） */
-  async issueTokenPair(memberId: string, ip: string | null): Promise<TokenPairVo> {
+  async issueTokenPair(memberId: string, ip: string | null, role: string): Promise<TokenPairVo> {
     const { token, hash } = this.generateRefreshToken()
     const entity = new MemberRefreshTokenEntity()
     entity.memberId = memberId
@@ -75,8 +79,8 @@ export class MemberTokenService {
     entity.createdIp = ip
     entity.createdAt = new Date()
     await this.refreshTokenRepository.insert(entity)
-    const accessToken = await this.signAccessToken(memberId, hash)
-    return { accessToken, refreshToken: token, expiresIn: this.accessTtlSeconds }
+    const accessToken = await this.signAccessToken(memberId, role, hash)
+    return { accessToken, refreshToken: token, expiresIn: this.accessTtlSeconds, role }
   }
 
   /** 按哈希吊销（登出定位单条；不存在的哈希静默——登出幂等） */

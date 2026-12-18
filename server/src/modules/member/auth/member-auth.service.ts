@@ -19,6 +19,7 @@ import type {
   BindResultVo,
   LoginMemberDto,
   RegisterMemberDto,
+  RegisterSupplierDto,
 } from './dto/open-member.dto'
 import { LoginLockService } from './login-lock.service'
 import { MemberLoginLogService } from './member-login-log.service'
@@ -26,6 +27,9 @@ import { MemberTokenService, type TokenPairVo } from './member-token.service'
 import type { ErrorCode } from '../../../common/errors/error-code'
 import { businessError, BusinessError } from '../../../common/exceptions/business-error'
 import type { ClientInfo } from '../../../common/utils/client-info'
+import { ShopSupplierEntity } from '../../shop/entities/supplier.entity'
+import { ShopErrorCode } from '../../shop/error-codes'
+import { SUPPLIER_STATUS } from '../../shop/shop.constants'
 import { MemberCredentialEntity } from '../entities/member-credential.entity'
 import { MemberLoginLogEntity } from '../entities/member-login-log.entity'
 import { MemberEntity } from '../entities/member.entity'
@@ -38,6 +42,7 @@ import {
   MEMBER_LOG_TYPE_CODE_SEND,
   MEMBER_LOG_TYPE_LOGIN,
   MEMBER_LOG_TYPE_LOGOUT,
+  MEMBER_ROLE,
   MEMBER_STATUS,
   PASSWORD_IDENTIFIER_PATTERN,
   PASSWORD_PATTERN,
@@ -90,7 +95,76 @@ export class MemberAuthService {
 
     const { member } = await this.createMemberWithCredential(dto.type, dto.identifier, dto.nickname, dto.credential)
 
-    const pair = await this.tokenService.issueTokenPair(member.id, client.ip)
+    const pair = await this.tokenService.issueTokenPair(member.id, client.ip, member.role)
+    this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client)
+    return pair
+  }
+
+  /**
+   * 供应商入驻注册（注册即开通，无审核——供应商端重新设计 §5.1）：账号密码凭证 + 联系方式至少一项；
+   * 单事务创建 member(role=supplier) + password 凭证 + shop_supplier(active)——账号与主体原子开通，
+   * 任一失败整体回滚不产生半注册账号。供应商限定 password 凭证（资质主体随注册建立，不走验证码自动注册）
+   */
+  async registerSupplier(
+    dto: RegisterSupplierDto,
+    client: ClientInfo,
+  ): Promise<TokenPairVo> {
+    if (dto.type !== CREDENTIAL_TYPE.PASSWORD) {
+      throw businessError(MemberErrorCode.SUPPLIER_REGISTER_TYPE_INVALID.message, {
+        code: MemberErrorCode.SUPPLIER_REGISTER_TYPE_INVALID,
+      })
+    }
+    this.assertCredentialFormat(dto.type, dto.identifier, dto.credential)
+    // 联系方式至少一项（接收平台通知；注册时收口，后台可改）
+    if (!dto.contactPhone?.trim() && !dto.contactEmail?.trim() && !dto.contactWx?.trim()) {
+      throw businessError(ShopErrorCode.SUPPLIER_REGISTER_CONTACT_REQUIRED.message, {
+        code: ShopErrorCode.SUPPLIER_REGISTER_CONTACT_REQUIRED,
+      })
+    }
+
+    const existed = await this.credentialRepository.findOne({
+      where: { credentialType: dto.type, identifier: dto.identifier },
+      withDeleted: true,
+    })
+    if (existed) {
+      throw businessError(MemberErrorCode.CREDENTIAL_IDENTIFIER_DUPLICATE.message, {
+        code: MemberErrorCode.CREDENTIAL_IDENTIFIER_DUPLICATE,
+      })
+    }
+
+    const member = await this.dataSource.transaction(async (manager) => {
+      const entity = new MemberEntity()
+      const trimmedNickname = dto.nickname?.trim()
+      entity.nickname = trimmedNickname !== undefined && trimmedNickname !== '' ? trimmedNickname : this.generateNickname()
+      entity.avatarUrl = null
+      entity.role = MEMBER_ROLE.SUPPLIER
+      entity.status = MEMBER_STATUS.ACTIVE
+      const savedMember = await manager.save(MemberEntity, entity)
+
+      const credential = new MemberCredentialEntity()
+      credential.memberId = savedMember.id
+      credential.credentialType = dto.type
+      credential.identifier = dto.identifier
+      credential.credentialSecret = this.hashCredentialSecret(dto.type, dto.credential)
+      credential.verified = true
+      await manager.save(MemberCredentialEntity, credential)
+
+      // 跨域单事务：供应商主体与账号原子开通（code 经序列取号，short_name 默认 = 编号）
+      const codeNumber: { v: string }[] = await manager.query('SELECT nextval(\'supplier_code_seq\') AS v')
+      const supplier = new ShopSupplierEntity()
+      supplier.memberId = savedMember.id
+      supplier.code = `S-${String(codeNumber[0]?.v ?? 0).padStart(3, '0')}`
+      const trimmedShortName = dto.shortName?.trim()
+      supplier.shortName = trimmedShortName !== undefined && trimmedShortName !== '' ? trimmedShortName : supplier.code
+      supplier.contactPhone = dto.contactPhone?.trim() ?? ''
+      supplier.contactEmail = dto.contactEmail?.trim() ?? ''
+      supplier.contactWx = dto.contactWx?.trim() ?? ''
+      supplier.status = SUPPLIER_STATUS.ACTIVE
+      await manager.save(ShopSupplierEntity, supplier)
+      return savedMember
+    })
+
+    const pair = await this.tokenService.issueTokenPair(member.id, client.ip, member.role)
     this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client)
     return pair
   }
@@ -179,7 +253,7 @@ export class MemberAuthService {
     const now = new Date()
     await this.memberRepository.update(member.id, { lastLoginAt: now })
     await this.credentialRepository.update(activeCredential.id, { lastUsedAt: now })
-    const pair = await this.tokenService.issueTokenPair(member.id, client.ip)
+    const pair = await this.tokenService.issueTokenPair(member.id, client.ip, member.role)
     this.recordLoginLog(MEMBER_LOG_TYPE_LOGIN, member.id, dto, client)
     return pair
   }
@@ -247,7 +321,7 @@ export class MemberAuthService {
         code: MemberErrorCode.REFRESH_TOKEN_INVALID,
       })
     }
-    return this.tokenService.issueTokenPair(row.memberId, client.ip)
+    return this.tokenService.issueTokenPair(row.memberId, client.ip, member.role)
   }
 
   /** 登出：吊销 body 携带的 refresh（幂等；仅本人令牌可吊销），记登出日志 */
@@ -360,6 +434,7 @@ export class MemberAuthService {
       else
         entity.nickname = this.generateNickname()
       entity.avatarUrl = null
+      entity.role = MEMBER_ROLE.BUYER
       entity.status = MEMBER_STATUS.ACTIVE
       const member = await manager.save(MemberEntity, entity)
 

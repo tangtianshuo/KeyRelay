@@ -8,12 +8,12 @@
  * 的守卫在宿主模块上下文实例化，跨模块挂载时构造注入会把 member 域依赖链强加给消费方模块
  */
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common'
-import { ModuleRef } from '@nestjs/core'
+import { ModuleRef, Reflector } from '@nestjs/core'
 import type { Request } from 'express'
 
 import { businessError } from '../../../common/exceptions/business-error'
 import { MemberErrorCode } from '../error-codes'
-import { REQUEST_MEMBER_KEY, type AuthMember } from './current-member.decorator'
+import { MEMBER_ROLE_KEY, REQUEST_MEMBER_KEY, type AuthMember } from './current-member.decorator'
 import { MemberAuthService } from './member-auth.service'
 import { MemberTokenService, type MemberAccessPayload } from './member-token.service'
 
@@ -23,7 +23,10 @@ export class MemberAuthGuard implements CanActivate {
   private tokenService?: MemberTokenService
   private authService?: MemberAuthService
 
-  constructor(private readonly moduleRef: ModuleRef) {}
+  constructor(
+    private readonly moduleRef: ModuleRef,
+    private readonly reflector: Reflector,
+  ) {}
 
   private resolveTokenService(): MemberTokenService {
     return (this.tokenService ??= this.moduleRef.get(MemberTokenService, { strict: false }))
@@ -74,8 +77,21 @@ export class MemberAuthGuard implements CanActivate {
       })
     }
 
+    // 角色断言（OR 语义）：@RequireMemberRole 标注的接口按库中实时角色比对（角色定型互斥的硬边界）
+    const requiredRoles = this.reflector.getAllAndOverride<string[] | undefined>(MEMBER_ROLE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ])
+    if (requiredRoles?.length && !requiredRoles.includes(member.role)) {
+      throw businessError(MemberErrorCode.MEMBER_ROLE_MISMATCH.message, {
+        status: 403,
+        code: MemberErrorCode.MEMBER_ROLE_MISMATCH,
+      })
+    }
+
     request[REQUEST_MEMBER_KEY] = {
       id: member.id,
+      role: member.role,
       ...(payload.refreshTokenHash ? { refreshTokenHash: payload.refreshTokenHash } : {}),
     } satisfies AuthMember
     return true

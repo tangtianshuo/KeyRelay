@@ -11,6 +11,12 @@ export const MEMBER_STATUS = {
   DISABLED: 'disabled',
 } as const
 
+/** 会员角色（注册定型互斥：采购人不可供货、供应商不可采购——角色拆分设计 §3） */
+export const MEMBER_ROLE = {
+  BUYER: 'buyer',
+  SUPPLIER: 'supplier',
+} as const
+
 /** 凭证类型（D5：四种登录方式，M2 密码先行，M4 全量开放——认证方式扩展设计 §3.3 矩阵） */
 export const CREDENTIAL_TYPE = {
   PASSWORD: 'password',

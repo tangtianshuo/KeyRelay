@@ -21,6 +21,10 @@ export class MemberEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 512, nullable: true })
   avatarUrl: string | null
 
+  /** 角色：buyer 采购人 / supplier 供应商（注册定型互斥，终身不可互换——角色拆分设计 §3） */
+  @Column({ type: 'varchar', length: 16, default: 'buyer' })
+  role: string
+
   /** 状态：active / disabled（禁用后全部令牌即时失效——逐请求查库） */
   @Column({ type: 'varchar', length: 16 })
   status: string

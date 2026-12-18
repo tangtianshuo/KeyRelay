@@ -17,6 +17,8 @@ export interface StoredAuth {
   expiresIn: number
   /** 顶栏展示昵称（注册填写；登录无资料回传时以登录标识兜底） */
   nickname: string
+  /** 会员角色：buyer / supplier（登录分流与路由守卫消费；鉴权以服务端为准） */
+  role: string
 }
 
 /** 读取会话：缺字段或解析失败一律视为无会话（存储被清 / 手改容错） */
@@ -35,6 +37,7 @@ export function loadStoredAuth(): StoredAuth | null {
       refreshToken: parsed.refreshToken,
       expiresIn: Number(parsed.expiresIn) || 0,
       nickname: parsed.nickname ?? '',
+      role: parsed.role ?? 'buyer',
     }
   } catch {
     return null

@@ -17,6 +17,7 @@ import {
   LoginMemberDto,
   RefreshTokenDto,
   RegisterMemberDto,
+  RegisterSupplierDto,
   SendCodeDto,
 } from './dto/open-member.dto'
 import { MemberAuthGuard } from './member-auth.guard'
@@ -35,6 +36,12 @@ export class OpenMemberAuthController {
   @Post('register')
   async register(@Body() dto: RegisterMemberDto, @Req() request: Request): Promise<TokenPairVo> {
     return this.authService.register(dto, getClientInfo(request))
+  }
+
+  @ApiOperation({ summary: '供应商入驻注册（注册即开通无审核：账号密码 + 联系方式至少一项，返回令牌对）' })
+  @Post('register-supplier')
+  async registerSupplier(@Body() dto: RegisterSupplierDto, @Req() request: Request): Promise<TokenPairVo> {
+    return this.authService.registerSupplier(dto, getClientInfo(request))
   }
 
   @ApiOperation({ summary: '登录（密码 / 验证码 / 扫码按类型；验证码与扫码查无凭证自动注册）' })

@@ -18,8 +18,8 @@ function okResponse(data: unknown): Response {
   return jsonResponse(200, { code: 0, data })
 }
 
-const PAIR_V1 = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresIn: 900 }
-const PAIR_V2 = { accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 900 }
+const PAIR_V1 = { accessToken: 'access-1', refreshToken: 'refresh-1', expiresIn: 900, role: 'buyer' }
+const PAIR_V2 = { accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 900, role: 'buyer' }
 
 describe('门户 HTTP 客户端', () => {
   let fetchMock: ReturnType<typeof vi.fn>

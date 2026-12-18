@@ -2,18 +2,95 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: shop 模块常量：供应商 / 商品 / 卡密 / 批次状态机取值与导入域参数（商城核心设计 §2）
+ * 描述: shop 模块常量：供应商 / 报价 / 模型 / 商品 / 卡密 / 批次状态机取值与导入域参数
+ * （商城核心设计 §2；供应商端重新设计（报价分发模式）§4）
  */
 
-// ===== 供应商状态 =====
+// ===== 供应商状态（v2 报价分发模式：审核制闸门后移，管理员只剩暂停 / 拉黑）=====
 export const SUPPLIER_STATUS = {
-  PENDING: 'pending',
-  APPROVED: 'approved',
-  REJECTED: 'rejected',
-  DISABLED: 'disabled',
+  /** 在售：全功能（报价增改、大厅展示） */
+  ACTIVE: 'active',
+  /** 暂停：登录只读，报价禁改禁新增，大厅灰显下架 */
+  SUSPENDED: 'suspended',
+  /** 拉黑：登录拒绝（会员同步禁用、会话吊销），全部报价下架 */
+  BLACKLISTED: 'blacklisted',
 } as const
 
-// ===== 商品状态 =====
+/** 供应商售卖能力：官 key 来源类型 */
+export const SUPPLIER_SOURCE_TYPE = {
+  DIRECT: 'direct',
+  CLOUD: 'cloud',
+} as const
+
+/** 供应商售卖能力：版本维度 */
+export const SUPPLIER_VERSION = {
+  CN: 'cn',
+  OVERSEAS: 'overseas',
+  BOTH: 'both',
+} as const
+
+/** 交付时效取值 */
+export const SUPPLIER_LEAD_TIME = {
+  INSTANT: 'instant',
+  HOUR_1: '1h',
+  SAME_DAY: 'sameday',
+  DAY_1_3: '1_3d',
+  SCHEDULED: 'scheduled',
+} as const
+
+/** 开票类型 */
+export const SUPPLIER_INVOICE_TYPE = {
+  NONE: 'none',
+  NORMAL: 'normal',
+  SPECIAL: 'special',
+} as const
+
+/** 结算方式 */
+export const SUPPLIER_SETTLE_MODE = {
+  CASH: 'cash',
+  PREPAY: 'prepay',
+  CREDIT: 'credit',
+} as const
+
+// ===== 报价状态 =====
+export const QUOTE_STATUS = {
+  ACTIVE: 'active',
+  PAUSED: 'paused',
+  EXPIRED: 'expired',
+} as const
+
+/** 报价来源类型（报价级：原厂 / 云厂商） */
+export const QUOTE_SOURCE_TYPE = {
+  DIRECT: 'direct',
+  CLOUD: 'cloud',
+  /** 管理员代录标识（created_by_type） */
+  SUPPLIER: 'supplier',
+  ADMIN: 'admin',
+} as const
+
+/** 报价版本维度（国内 / 海外——与供应商「海外可用」是两个独立维度） */
+export const QUOTE_REGION = {
+  CN: 'cn',
+  OVERSEAS: 'overseas',
+} as const
+
+/** 报价折扣边界（千分比：1 = 0.1 折，1000 = 原价） */
+export const QUOTE_DISCOUNT_MIN_PERMILLE = 1
+export const QUOTE_DISCOUNT_MAX_PERMILLE = 1000
+
+/** 报价默认有效期（天） */
+export const QUOTE_DEFAULT_VALID_DAYS = 30
+
+/** 改价审计事件（shop_event.biz_type 取值） */
+export const SHOP_EVENT_BIZ_TYPE_QUOTE = 'quote'
+
+// ===== 模型状态 =====
+export const MODEL_STATUS = {
+  ACTIVE: 'active',
+  OFF: 'off',
+} as const
+
+// ===== 商品状态（自营特例模式，保留不变）=====
 export const PRODUCT_STATUS = {
   DRAFT: 'draft',
   PENDING: 'pending',

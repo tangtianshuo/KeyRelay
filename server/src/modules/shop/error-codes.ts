@@ -9,17 +9,27 @@ import { ErrorCode } from '../../common/errors/error-code'
 /**
  * shop 模块（模块段 007）分域错误码。
  *
- * 子域划分：001 供应商 / 002 商品 / 003 导入批次 / 004 卡密 / 005 订单 / 006 售后工单；
+ * 子域划分：001 供应商 / 002 商品 / 003 导入批次 / 004 卡密 / 005 订单 / 006 售后工单 / 007 模型库 / 008 报价；
  * 数值 = 模块段 3 × 10^8 + 子域号 × 10^5 + 序号（如 700100001）。
  */
 export const ShopErrorCode = {
   // ===== 子域 001：供应商 =====
   /** 供应商不存在 */
   SUPPLIER_NOT_EXISTS: new ErrorCode(700100001, '供应商不存在'),
-  /** 已存在供应商主体（一个会员至多一份入驻申请） */
-  SUPPLIER_ALREADY_EXISTS: new ErrorCode(700100002, '您已提交过入驻申请'),
-  /** 供应商主体未通过审核或已停用（供应商侧接口准入校验） */
-  SUPPLIER_NOT_APPROVED: new ErrorCode(700100003, '供应商主体未通过审核或已停用'),
+  /** 已存在供应商主体（账号已开通，一个会员至多一份） */
+  SUPPLIER_ALREADY_EXISTS: new ErrorCode(700100002, '该账号已开通供应商功能'),
+  /** 供应商主体已暂停（只读：报价禁改禁新增，恢复后可用） */
+  SUPPLIER_SUSPENDED: new ErrorCode(700100003, '供应商主体已暂停，请联系平台恢复后再操作'),
+  /** 供应商联系方式缺失（后台至少保留一项，公开页不下发） */
+  SUPPLIER_CONTACT_REQUIRED: new ErrorCode(700100004, '联系方式至少保留一项（手机号 / 邮箱 / 微信等）'),
+  /** 供应商注册联系方式缺失（注册时手机号 / 邮箱至少一项） */
+  SUPPLIER_REGISTER_CONTACT_REQUIRED: new ErrorCode(700100005, '注册须填写手机号或邮箱（至少一项，用于接收平台通知）'),
+  /** 售卖能力取值非法（枚举外取值） */
+  SUPPLIER_CAPABILITY_INVALID: new ErrorCode(700100006, '售卖能力取值非法'),
+  /** 预付 / 账期结算参数不完整 */
+  SUPPLIER_SETTLE_PARAM_INVALID: new ErrorCode(700100007, '结算方式参数不完整'),
+  /** 专票税率缺失 */
+  SUPPLIER_INVOICE_RATE_REQUIRED: new ErrorCode(700100008, '开专票须填写税率'),
   // ===== 子域 002：商品 =====
   /** 商品不存在 */
   PRODUCT_NOT_EXISTS: new ErrorCode(700200001, '商品不存在'),
@@ -71,4 +81,24 @@ export const ShopErrorCode = {
   CASE_ALREADY_OPEN: new ErrorCode(700600002, '该订单已有处理中的售后工单'),
   /** 工单状态不允许该操作 */
   CASE_STATUS_FORBIDDEN: new ErrorCode(700600003, '工单当前状态不允许该操作'),
+  // ===== 子域 007：模型库 =====
+  /** 模型不存在（报价引用校验） */
+  MODEL_NOT_EXISTS: new ErrorCode(700700001, '模型不存在或已下架'),
+  /** 模型重复（同厂商同标识唯一） */
+  MODEL_DUPLICATED: new ErrorCode(700700002, '该厂商下已存在同名模型'),
+  // ===== 子域 008：报价 =====
+  /** 报价不存在（含越权访问统一文案，不泄露存在性） */
+  QUOTE_NOT_EXISTS: new ErrorCode(700800001, '报价不存在'),
+  /** 同五元组报价已存在（供应商×模型×来源×云厂商×版本唯一） */
+  QUOTE_DUPLICATED: new ErrorCode(700800002, '同一模型、来源与版本下已有报价，请直接修改原报价'),
+  /** 引用的模型不存在或已下架 */
+  QUOTE_MODEL_INVALID: new ErrorCode(700800003, '模型不存在或已下架，请重新选择'),
+  /** 折扣超出边界（千分比 1~1000） */
+  QUOTE_DISCOUNT_INVALID: new ErrorCode(700800004, '折扣须在 0.1 折至原价之间'),
+  /** 云厂商缺失（来源为云厂商时必填） */
+  QUOTE_CLOUD_VENDOR_REQUIRED: new ErrorCode(700800005, '来源为云厂商时须填写云厂商名称'),
+  /** 当前状态不允许该操作（暂停态改价、过期态直接重新上架等） */
+  QUOTE_STATUS_FORBIDDEN: new ErrorCode(700800006, '报价当前状态不允许该操作'),
+  /** 有效期非法（须晚于当前时刻） */
+  QUOTE_VALID_UNTIL_INVALID: new ErrorCode(700800007, '报价有效期须晚于当前时间'),
 } as const

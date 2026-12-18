@@ -17,7 +17,7 @@ vi.mock('@/api/auth', () => ({
 const PAIR = {
   accessToken: 'access-token',
   refreshToken: 'refresh-token',
-  expiresIn: 900,
+  expiresIn: 900, role: 'buyer',
 }
 
 describe('会员会话 store', () => {
@@ -56,7 +56,7 @@ describe('会员会话 store', () => {
     vi.mocked(refreshMemberToken).mockResolvedValue({
       accessToken: 'access-token-2',
       refreshToken: 'refresh-token-2',
-      expiresIn: 900,
+      expiresIn: 900, role: 'buyer',
     })
     const store = useAuthStore()
     store.loadSession()

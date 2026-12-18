@@ -221,7 +221,7 @@ describe('Auth (e2e)', () => {
         expect(body.data?.permissions).toContain(SYSTEM_PERMISSION_CODES.DICT_QUERY)
         expect(body.data?.permissions).toContain('member:member:query')
         expect(body.data?.permissions).toContain('shop:order:query')
-        expect(body.data?.permissions?.length).toBe(42)
+        expect(body.data?.permissions?.length).toBe(43)
       })
   })
 

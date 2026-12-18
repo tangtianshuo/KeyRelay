@@ -50,11 +50,12 @@ function makeService() {
 }
 
 describe('MemberTokenService access token', () => {
-  it('签发与验签应往返一致（声明 sub，独立密钥域）', async () => {
+  it('签发与验签应往返一致（声明 sub 与 role，独立密钥域）', async () => {
     const { service } = makeService()
-    const token = await service.signAccessToken('member-1')
+    const token = await service.signAccessToken('member-1', 'supplier')
     await expect(service.verifyAccessToken(token)).resolves.toMatchObject({
       sub: 'member-1',
+      role: 'supplier',
     })
   })
 
@@ -83,16 +84,17 @@ describe('MemberTokenService refresh token', () => {
 
   it('issueTokenPair 应落库并返回原文与有效期（28800 秒 = 8h）', async () => {
     const { service, rows } = makeService()
-    const pair = await service.issueTokenPair('member-1', '127.0.0.1')
+    const pair = await service.issueTokenPair('member-1', '127.0.0.1', 'buyer')
     expect(pair.refreshToken).toMatch(/^[0-9a-f]{64}$/)
     expect(pair.expiresIn).toBe(28800)
+    expect(pair.role).toBe('buyer')
     const row = rows.get(service.hashRefreshToken(pair.refreshToken))
     expect(row).toMatchObject({ memberId: 'member-1', status: REFRESH_STATUS.ACTIVE, createdIp: '127.0.0.1' })
   })
 
   it('revokeByHashIfActive 并发语义：首个吊销成功，其后失败', async () => {
     const { service } = makeService()
-    const pair = await service.issueTokenPair('member-1', null)
+    const pair = await service.issueTokenPair('member-1', null, 'buyer')
     const row = (await service.findActiveByHash(service.hashRefreshToken(pair.refreshToken)))!
     await expect(service.revokeByHashIfActive(row)).resolves.toBe(true)
     await expect(service.revokeByHashIfActive(row)).resolves.toBe(false)
@@ -100,13 +102,13 @@ describe('MemberTokenService refresh token', () => {
 
   it('findActiveByHash 应排除已吊销与已过期行', async () => {
     const { service } = makeService()
-    const pair = await service.issueTokenPair('member-1', null)
+    const pair = await service.issueTokenPair('member-1', null, 'buyer')
     const hash = service.hashRefreshToken(pair.refreshToken)
     await service.revokeByHash(hash)
     await expect(service.findActiveByHash(hash)).resolves.toBeNull()
 
     // 重新签发一行并人工过期
-    const pair2 = await service.issueTokenPair('member-1', null)
+    const pair2 = await service.issueTokenPair('member-1', null, 'buyer')
     const row2 = (await service.findActiveByHash(service.hashRefreshToken(pair2.refreshToken)))!
     row2.expiresAt = new Date(Date.now() - 1000)
     await expect(service.findActiveByHash(row2.tokenHash)).resolves.toBeNull()
@@ -114,9 +116,9 @@ describe('MemberTokenService refresh token', () => {
 
   it('revokeAllForMember 应吊销该会员全部 active 行', async () => {
     const { service, rows } = makeService()
-    await service.issueTokenPair('member-1', null)
-    await service.issueTokenPair('member-1', null)
-    await service.issueTokenPair('member-2', null)
+    await service.issueTokenPair('member-1', null, 'buyer')
+    await service.issueTokenPair('member-1', null, 'buyer')
+    await service.issueTokenPair('member-2', null, 'buyer')
     await service.revokeAllForMember('member-1')
     const activeOfMember1 = [...rows.values()].filter(row => row.memberId === 'member-1' && row.status === REFRESH_STATUS.ACTIVE)
     expect(activeOfMember1).toHaveLength(0)

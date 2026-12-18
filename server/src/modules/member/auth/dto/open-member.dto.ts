@@ -32,6 +32,54 @@ export class RegisterMemberDto {
   nickname?: string
 }
 
+/** 供应商入驻注册入参（账号密码凭证 + 联系方式至少一项；资质注册后随时补——供应商端重新设计 §5.1） */
+export class RegisterSupplierDto {
+  @ApiProperty({ description: '凭证类型（固定 password——供应商不走验证码自动注册）' })
+  @IsString()
+  @MaxLength(16, { message: '凭证类型非法' })
+  type!: string
+
+  @ApiProperty({ description: '登录账号' })
+  @IsString()
+  @Length(1, 128, { message: '登录标识长度非法' })
+  identifier!: string
+
+  @ApiProperty({ description: '密码' })
+  @IsString()
+  @Length(1, 128, { message: '凭证长度非法' })
+  credential!: string
+
+  @ApiPropertyOptional({ description: '昵称（未填时自动生成兜底）' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 64, { message: '昵称长度须在 1-64 位之间' })
+  nickname?: string
+
+  @ApiPropertyOptional({ description: '公开简称（大厅脱敏展示，默认分配编号如 S-017）' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 64, { message: '简称长度须在 1-64 位之间' })
+  shortName?: string
+
+  @ApiPropertyOptional({ description: '联系手机号（联系方式至少填一项）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32, { message: '手机号长度非法' })
+  contactPhone?: string
+
+  @ApiPropertyOptional({ description: '联系邮箱（联系方式至少填一项）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128, { message: '邮箱长度非法' })
+  contactEmail?: string
+
+  @ApiPropertyOptional({ description: '联系微信（联系方式至少填一项）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64, { message: '微信长度非法' })
+  contactWx?: string
+}
+
 /** 登录入参（五类型矩阵同注册；查无凭证时验证码 / 扫码类型自动注册——登录即注册，主张 C5）。
  * 标识与凭证只做宽松长度校验：password 不存在 / 不匹配统一走 0043001 文案，不向探测者反馈格式正确性 */
 export class LoginMemberDto {

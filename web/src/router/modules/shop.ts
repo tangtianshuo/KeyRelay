@@ -2,7 +2,7 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: 商城运营路由模块：父级 shop 分组 + 供应商入驻审核 / 商品审核定价 / 订单查询 / 支付异常 / 售后工单子页
+ * 描述: 商城运营路由模块：父级 shop 分组 + 供应商管理 / 模型库 / 商品审核定价 / 订单查询 / 支付异常 / 售后工单子页（v2 报价分发）
  *      （meta.permission 挂各域权限点，name 与页面 defineOptions 对齐 keep-alive 缓存键契约；
  *      商城为业务主功能区，分组默认展开不标注 menuDefaultCollapsed）
  */
@@ -18,7 +18,13 @@ export const shopRoutes: RouteRecordRaw[] = [
         path: 'supplier',
         name: 'ShopSupplier',
         component: () => import('@/views/shop/supplier/index.vue'),
-        meta: { title: '入驻审核', icon: 'supplier', permission: 'shop:supplier:review', keepAlive: true },
+        meta: { title: '供应商管理', icon: 'supplier', permission: 'shop:supplier:manage', keepAlive: true },
+      },
+      {
+        path: 'model',
+        name: 'ShopModel',
+        component: () => import('@/views/shop/model/index.vue'),
+        meta: { title: '模型库', icon: 'goods', permission: 'shop:model:manage', keepAlive: true },
       },
       {
         path: 'product',

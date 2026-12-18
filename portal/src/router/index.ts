@@ -17,6 +17,7 @@ import MyOrders from '@/views/orders/index.vue'
 import PayResult from '@/views/pay-result/index.vue'
 import Product from '@/views/product/index.vue'
 import Register from '@/views/register/index.vue'
+import RegisterSupplier from '@/views/register-supplier/index.vue'
 import Workbench from '@/views/workbench/index.vue'
 
 declare module 'vue-router' {
@@ -48,10 +49,16 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'KeyRelay - 会员注册' },
   },
   {
+    path: '/register-supplier',
+    name: 'RegisterSupplier',
+    component: RegisterSupplier,
+    meta: { title: 'KeyRelay - 供应商入驻注册' },
+  },
+  {
     path: '/workbench',
     name: 'Workbench',
     component: Workbench,
-    meta: { title: 'KeyRelay - 供应商工作台', requiresAuth: true },
+    meta: { title: 'KeyRelay - 供应商工作台', requiresAuth: true, role: 'supplier' },
   },
   {
     // 商品详情（公开可看；购买动作在页内按登录态分流）
@@ -64,25 +71,25 @@ const routes: RouteRecordRaw[] = [
     path: '/checkout/:id',
     name: 'OrderCheckout',
     component: Checkout,
-    meta: { title: 'KeyRelay - 确认下单', requiresAuth: true },
+    meta: { title: 'KeyRelay - 确认下单', requiresAuth: true, role: 'buyer' },
   },
   {
     path: '/pay/:orderNo',
     name: 'PayResult',
     component: PayResult,
-    meta: { title: 'KeyRelay - 支付结果', requiresAuth: true },
+    meta: { title: 'KeyRelay - 支付结果', requiresAuth: true, role: 'buyer' },
   },
   {
     path: '/my/orders',
     name: 'MyOrders',
     component: MyOrders,
-    meta: { title: 'KeyRelay - 我的订单', requiresAuth: true },
+    meta: { title: 'KeyRelay - 我的订单', requiresAuth: true, role: 'buyer' },
   },
   {
     path: '/my/cases',
     name: 'MyCases',
     component: Cases,
-    meta: { title: 'KeyRelay - 售后工单', requiresAuth: true },
+    meta: { title: 'KeyRelay - 售后工单', requiresAuth: true, role: 'buyer' },
   },
 ]
 
@@ -99,6 +106,16 @@ router.beforeEach((to) => {
   authStore.loadSession()
   if (to.meta.requiresAuth && !authStore.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  // 角色分区守卫（角色定型互斥的体验层；服务端接口校验才是硬边界）：
+  // 未到角色不符时按身份回各自首屏——supplier 落工作台、buyer / 游客按回跳或首页
+  const requiredRole = to.meta.role as string | undefined
+  if (requiredRole && authStore.isLoggedIn && authStore.role !== requiredRole) {
+    return { path: authStore.role === 'supplier' ? '/workbench' : '/' }
+  }
+  // 已登录供应商访问目录 / 详情首屏（无 meta.role 的公开页）：重定向工作台（供应商不采购）
+  if (authStore.isLoggedIn && authStore.isSupplier && (to.path === '/' || to.path === '/register' || to.path === '/register-supplier')) {
+    return { path: '/workbench' }
   }
 })
 

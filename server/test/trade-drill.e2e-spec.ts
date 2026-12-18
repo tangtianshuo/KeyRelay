@@ -147,8 +147,9 @@ describe('M2 交易演练（真实 PostgreSQL）', () => {
     // 演练数据：供应商主体 + 同兑换体系两个商品（演练 1/3/4/5/7 复用）
     supplierA = await repos.supplier.save(repos.supplier.create({
       memberId: randomUUID(),
-      displayName: '演练供应商',
-      status: 'approved',
+      code: `S-D${randomSuffix().slice(0, 3).toUpperCase()}`,
+      shortName: '演练供应商',
+      status: 'active',
     }))
     buyerJia = randomUUID()
     buyerYi = randomUUID()

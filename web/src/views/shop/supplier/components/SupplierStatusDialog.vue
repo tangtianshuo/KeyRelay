@@ -1,13 +1,14 @@
 <!--
   作者: Void
-  创建: 2026-12-17
+  创建: 2026-12-18
 
-  描述: 供应商入驻审核弹窗：结论单选（通过 / 驳回 / 停用）+ 原因（驳回与停用必填，前端校验与服务端约束对齐）
+  描述: 供应商状态管控弹窗（v2 报价分发模式）：暂停 / 恢复 / 拉黑 / 解除（拉黑联动会员禁用与会话吊销），
+  原因写入管理员备注留痕——入驻审核弹窗的替代（供应商端重新设计 §7）
 -->
 <template>
   <el-dialog
     v-model="visible"
-    title="入驻审核"
+    title="供应商状态管控"
     width="520px"
     :close-on-click-modal="false"
     @closed="resetForm"
@@ -19,14 +20,17 @@
       border
       class="supplier-brief"
     >
-      <el-descriptions-item label="展示名">
-        {{ supplier.displayName }}
+      <el-descriptions-item label="编号">
+        {{ supplier.code }}
+      </el-descriptions-item>
+      <el-descriptions-item label="公开简称">
+        {{ supplier.shortName }}
+      </el-descriptions-item>
+      <el-descriptions-item label="企业名">
+        {{ supplier.corpName || '-' }}
       </el-descriptions-item>
       <el-descriptions-item label="会员昵称">
         {{ supplier.memberNickname ?? '-' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="联系说明">
-        {{ supplier.contactNote ?? '-' }}
       </el-descriptions-item>
       <el-descriptions-item label="当前状态">
         <el-tag
@@ -41,16 +45,19 @@
     </el-descriptions>
 
     <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-      <el-form-item label="审核结论" prop="decision">
-        <el-radio-group v-model="form.decision" @change="handleDecisionChange">
-          <el-radio value="approved">
-            通过
+      <el-form-item label="管控动作" prop="action">
+        <el-radio-group v-model="form.action" @change="formRef?.clearValidate('reason')">
+          <el-radio value="suspend">
+            暂停
           </el-radio>
-          <el-radio value="rejected">
-            驳回
+          <el-radio value="resume">
+            恢复
           </el-radio>
-          <el-radio value="disabled">
-            停用
+          <el-radio value="blacklist">
+            拉黑
+          </el-radio>
+          <el-radio value="unblacklist">
+            解除拉黑
           </el-radio>
         </el-radio-group>
       </el-form-item>
@@ -61,10 +68,19 @@
           :rows="3"
           :maxlength="255"
           show-word-limit
-          placeholder="驳回 / 停用时必填，将展示给供应商"
+          placeholder="暂停 / 拉黑建议填写，写入管理员备注留痕"
         />
       </el-form-item>
     </el-form>
+
+    <el-alert
+      v-if="form.action === 'blacklist'"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="拉黑将同步禁用供应商会员账号并吊销其全部会话，解除后恢复"
+      class="blacklist-alert"
+    />
 
     <template #footer>
       <el-button @click="visible = false">
@@ -81,55 +97,40 @@
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { reactive, ref } from 'vue'
 
-import type { SupplierReviewDecision, SupplierVO } from '@/api/shop/supplier'
-import { reviewSupplier } from '@/api/shop/supplier'
+import type { SupplierStatusAction, SupplierVO } from '@/api/shop/supplier'
+import { setSupplierStatus } from '@/api/shop/supplier'
 import { SUPPLIER_STATUS_META } from '@/views/shop/supplier/status'
 
 const emit = defineEmits<{ saved: [] }>()
 
 const visible = ref(false)
 const submitting = ref(false)
-/** 审核对象（open 时由行数据载入） */
+/** 管控对象（open 时由行数据载入） */
 const supplier = ref<SupplierVO | null>(null)
 const formRef = ref<FormInstance>()
 
 const form = reactive({
-  decision: 'approved' as SupplierReviewDecision,
+  action: 'suspend' as SupplierStatusAction,
   reason: '',
 })
 
 const rules: FormRules = {
-  reason: [
-    {
-      // 驳回与停用必填原因（与服务端审核约束对齐），通过时原因可选
-      validator: (_rule, value, callback) => {
-        if (form.decision === 'approved' || String(value ?? '').trim()) {
-          callback()
-          return
-        }
-        callback(new Error('驳回与停用必须填写原因'))
-      },
-      trigger: 'blur',
-    },
-  ],
+  action: [{ required: true, message: '请选择管控动作', trigger: 'change' }],
 }
 
-/** 打开弹窗：由行数据载入审核对象，结论回置通过、原因清空 */
+/** 打开弹窗：由行数据载入对象，动作按当前状态预置（在售→暂停、暂停→恢复、拉黑→解除） */
 function open(target: SupplierVO): void {
   supplier.value = target
-  form.decision = 'approved'
+  form.action = target.status === 'active' ? 'suspend' : target.status === 'suspended' ? 'resume' : 'unblacklist'
   form.reason = ''
   visible.value = true
 }
 
+defineExpose({ open })
+
 function resetForm(): void {
   formRef.value?.clearValidate()
   supplier.value = null
-}
-
-/** 切换结论时清除原因的历史校验痕迹（必填性随结论变化） */
-function handleDecisionChange(): void {
-  formRef.value?.clearValidate('reason')
 }
 
 async function handleSubmit(): Promise<void> {
@@ -139,11 +140,11 @@ async function handleSubmit(): Promise<void> {
   }
   submitting.value = true
   try {
-    await reviewSupplier(supplier.value.id, {
-      decision: form.decision,
+    await setSupplierStatus(supplier.value.id, {
+      action: form.action,
       reason: form.reason.trim() || undefined,
     })
-    ElMessage.success('审核完成')
+    ElMessage.success('状态已更新')
     visible.value = false
     emit('saved')
   }
@@ -151,11 +152,13 @@ async function handleSubmit(): Promise<void> {
     submitting.value = false
   }
 }
-
-defineExpose({ open })
 </script>
 
 <style scoped>
+.blacklist-alert {
+  margin-top: 8px;
+}
+
 .supplier-brief {
   margin-bottom: 16px;
 }

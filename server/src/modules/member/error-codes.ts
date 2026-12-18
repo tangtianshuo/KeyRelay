@@ -48,4 +48,9 @@ export const MemberErrorCode = {
   REFRESH_TOKEN_INVALID: new ErrorCode(400300003, '登录状态已失效，请重新登录'),
   /** access token 无效或已过期 */
   ACCESS_TOKEN_INVALID: new ErrorCode(400300005, '访问令牌无效或已过期，请重新登录'),
+  // ===== 子域 004：会员角色 =====
+  /** 会员角色不具备该功能权限（buyer / supplier 定型互斥） */
+  MEMBER_ROLE_MISMATCH: new ErrorCode(400400001, '当前账号角色无法使用该功能'),
+  /** 供应商注册需 password 凭证（资质资料随注册一次性建立，不支持验证码自动注册） */
+  SUPPLIER_REGISTER_TYPE_INVALID: new ErrorCode(400400002, '供应商注册须使用账号密码方式'),
 } as const

@@ -1,13 +1,15 @@
 import { describe, expect, it, jest } from '@jest/globals'
 import * as bcrypt from 'bcryptjs'
 
+import { MemberAuthService } from './member-auth.service'
+import type { TokenPairVo } from './member-token.service'
 import type { ClientInfo } from '../../../common/utils/client-info'
+import { ShopSupplierEntity } from '../../shop/entities/supplier.entity'
+import { ShopErrorCode } from '../../shop/error-codes'
 import { MemberCredentialEntity } from '../entities/member-credential.entity'
 import { MemberEntity } from '../entities/member.entity'
 import { MemberErrorCode } from '../error-codes'
 import { CREDENTIAL_TYPE, MEMBER_STATUS } from '../member.constants'
-import { MemberAuthService } from './member-auth.service'
-import type { TokenPairVo } from './member-token.service'
 
 const PASSWORD_HASH = bcrypt.hashSync('pass1234', 4)
 const MEMBER_ID = '00000000-0000-0000-0000-0000000000bb'
@@ -15,6 +17,7 @@ const MEMBER_ID = '00000000-0000-0000-0000-0000000000bb'
 const member = {
   id: MEMBER_ID,
   nickname: '测试会员',
+  role: 'buyer',
   status: MEMBER_STATUS.ACTIVE,
 } as MemberEntity
 const credential = {
@@ -26,7 +29,7 @@ const credential = {
 } as MemberCredentialEntity
 
 const client: ClientInfo = { ip: '127.0.0.1', userAgent: 'jest-agent' }
-const tokenPair: TokenPairVo = { accessToken: 'access', refreshToken: 'refresh', expiresIn: 28800 }
+const tokenPair: TokenPairVo = { accessToken: 'access', refreshToken: 'refresh', expiresIn: 28800, role: 'buyer' }
 
 /** 组装被测服务与全部边界桩 */
 function makeService(options: {
@@ -38,18 +41,23 @@ function makeService(options: {
   /** 验证码域发送桩（sendCode 用例默认成功） */
   captchaSendError?: Error | null
 } = {}) {
-  const saved: { members: unknown[], credentials: unknown[] } = { members: [], credentials: [] }
+  const saved: { members: unknown[], credentials: unknown[], suppliers: unknown[] } = { members: [], credentials: [], suppliers: [] }
   const manager = {
     save: jest.fn((entityCls: unknown, entity: unknown) => {
       // 镜像 TypeORM manager.save 回填主键的行为（按实体类分桶捕获）
-      const withId = { ...(entity as object), id: `saved-${saved.members.length + saved.credentials.length}` }
+      const withId = { ...(entity as object), id: `saved-${saved.members.length + saved.credentials.length + saved.suppliers.length}` }
       if (entityCls === MemberEntity) {
         saved.members.push(withId)
+        return withId
+      }
+      if (entityCls === ShopSupplierEntity) {
+        saved.suppliers.push(withId)
         return withId
       }
       saved.credentials.push(withId)
       return withId
     }),
+    query: jest.fn(() => Promise.resolve([{ v: 17 }])),
   }
   const dataSource = { transaction: jest.fn((cb: (m: unknown) => Promise<unknown>) => cb(manager)) }
   const memberRepository = { findOne: jest.fn(() => Promise.resolve(options.member ?? null)), update: jest.fn(() => Promise.resolve()) }
@@ -102,7 +110,7 @@ describe('MemberAuthService 注册', () => {
     expect(savedCredential.credentialSecret).not.toBe('pass1234')
     expect(bcrypt.compareSync('pass1234', savedCredential.credentialSecret!)).toBe(true)
     expect(tokenService.issueTokenPair).toHaveBeenCalledWith(
-      expect.any(String), client.ip,
+      expect.any(String), client.ip, 'buyer',
     )
   })
 
@@ -204,7 +212,7 @@ describe('MemberAuthService 刷新与登出', () => {
     tokenService.findActiveByHash.mockResolvedValueOnce(refreshRow)
     await expect(service.refresh('old-refresh', client)).resolves.toEqual(tokenPair)
     expect(tokenService.revokeByHashIfActive).toHaveBeenCalledWith(refreshRow)
-    expect(tokenService.issueTokenPair).toHaveBeenCalledWith(MEMBER_ID, client.ip)
+    expect(tokenService.issueTokenPair).toHaveBeenCalledWith(MEMBER_ID, client.ip, 'buyer')
   })
 
   it('无效 / 已吊销 / 过期 refresh 应抛 REFRESH_TOKEN_INVALID', async () => {
@@ -306,7 +314,7 @@ describe('MemberAuthService 验证码与扫码（M4）', () => {
     ).resolves.toEqual(tokenPair)
     expect(saved.members).toHaveLength(1)
     expect(saved.members[0]).toMatchObject({ nickname: '手机注册' })
-    expect(tokenService.issueTokenPair).toHaveBeenCalledWith(expect.any(String), client.ip)
+    expect(tokenService.issueTokenPair).toHaveBeenCalledWith(expect.any(String), client.ip, 'buyer')
   })
 
   it('验证码登录错误应抛 VERIFY_CODE_INVALID 并计锁定失败（C6 双保险）', async () => {
@@ -400,5 +408,48 @@ describe('MemberAuthService 验证码与扫码（M4）', () => {
       logType: 30,
       resultCode: 0,
     })
+  })
+})
+
+describe('MemberAuthService 供应商入驻注册（注册即开通，无审核）', () => {
+  const supplierDto = {
+    type: CREDENTIAL_TYPE.PASSWORD,
+    identifier: 'newsupplier1',
+    credential: 'pass1234',
+    contactPhone: '13800000000',
+  }
+
+  it('注册成功应单事务落会员（role=supplier）+ 凭证 + 主体（active，code 序列取号，简称默认=编号）', async () => {
+    const { service, saved, tokenService } = makeService()
+    await expect(service.registerSupplier(supplierDto, client)).resolves.toEqual(tokenPair)
+    expect(saved.members).toHaveLength(1)
+    expect(saved.members[0]).toMatchObject({ role: 'supplier', status: MEMBER_STATUS.ACTIVE })
+    expect(saved.suppliers).toHaveLength(1)
+    expect(saved.suppliers[0]).toMatchObject({ code: 'S-017', shortName: 'S-017', contactPhone: '13800000000', status: 'active' })
+    expect(tokenService.issueTokenPair).toHaveBeenCalledWith('saved-0', client.ip, 'supplier')
+  })
+
+  it('联系方式全空应拒绝（手机号 / 邮箱 / 微信至少一项）且不落任何数据', async () => {
+    const { service, saved } = makeService()
+    await expect(service.registerSupplier({ ...supplierDto, contactPhone: undefined }, client)).rejects.toMatchObject({
+      code: ShopErrorCode.SUPPLIER_REGISTER_CONTACT_REQUIRED.code,
+    })
+    expect(saved.members).toHaveLength(0)
+    expect(saved.suppliers).toHaveLength(0)
+  })
+
+  it('非密码凭证应拒绝（供应商不走验证码 / 扫码自动注册）', async () => {
+    const { service } = makeService({ captchaVerify: true })
+    await expect(service.registerSupplier({ ...supplierDto, type: CREDENTIAL_TYPE.PHONE }, client)).rejects.toMatchObject({
+      code: MemberErrorCode.SUPPLIER_REGISTER_TYPE_INVALID.code,
+    })
+  })
+
+  it('标识已被占用应拒绝（唯一性含软删行，防抢注）', async () => {
+    const { service, saved } = makeService({ credential: {} })
+    await expect(service.registerSupplier(supplierDto, client)).rejects.toMatchObject({
+      code: MemberErrorCode.CREDENTIAL_IDENTIFIER_DUPLICATE.code,
+    })
+    expect(saved.suppliers).toHaveLength(0)
   })
 })

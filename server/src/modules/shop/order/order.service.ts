@@ -599,7 +599,7 @@ export class OrderService {
     const suppliers = await this.supplierRepository.find({
       where: { id: In([...new Set(list.map(o => o.supplierId))]) },
     })
-    const nameMap = new Map(suppliers.map(s => [s.id, s.displayName]))
+    const nameMap = new Map(suppliers.map(s => [s.id, s.shortName]))
     return list.map((o) => {
       const p = paymentMap.get(o.id)
       return {
