@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearStoredAuth, loadStoredAuth, saveStoredAuth } from '@/utils/auth-storage'
 import { redirectToLogin } from '@/utils/redirect'
@@ -27,8 +27,14 @@ describe('门户 HTTP 客户端', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
+    // 写方法签名依赖构建密钥（jsdom 下 crypto.subtle 不可用走 @noble 同步实现），统一注入测试密钥
+    vi.stubEnv('VITE_SIGN_SECRET', 'unit-test-secret')
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('解包统一响应返回 data，并自动携带 Bearer 访问令牌', async () => {
@@ -40,6 +46,22 @@ describe('门户 HTTP 客户端', () => {
     expect(data).toEqual({ status: 'none' })
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer access-1')
+  })
+
+  it('写方法自动注入签名三件套头，GET 不注入', async () => {
+    fetchMock.mockResolvedValue(okResponse({ ok: true }))
+
+    await request('/api/member/auth/login', { method: 'POST', body: { identifier: 'u' } })
+    await request('/api/store/orders')
+
+    const [postInit, getInit] = fetchMock.mock.calls.map(call => call[1] as RequestInit)
+    const postHeaders = postInit.headers as Record<string, string>
+    const getHeaders = getInit.headers as Record<string, string>
+    expect(postHeaders.timestamp).toMatch(/^\d+$/)
+    expect(postHeaders.noncestr).toMatch(/^[0-9a-f]{32}$/)
+    expect(postHeaders.sign).toMatch(/^[0-9a-f]{64}$/)
+    expect(getHeaders.sign).toBeUndefined()
+    expect(getHeaders.timestamp).toBeUndefined()
   })
 
   it('业务码非 0 抛出携带分段 code 与 message 的 ApiError', async () => {

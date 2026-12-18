@@ -9,6 +9,7 @@
 import type { TokenPair } from '@/api/auth'
 import { clearStoredAuth, loadStoredAuth, saveStoredAuth } from '@/utils/auth-storage'
 import { redirectToLogin } from '@/utils/redirect'
+import { SIGNATURE_WRITE_METHODS, serializeBody, signRequest } from '@/utils/signature'
 
 /** 统一响应结构（与 server 端响应拦截器保持同步维护） */
 export interface ApiResponse<T = unknown> {
@@ -80,7 +81,7 @@ export function resolveErrorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback
 }
 
-/** 组装并发起 fetch：注入 Bearer，body 以 JSON 发送 */
+/** 组装并发起 fetch：注入 Bearer；写方法自动注入签名三件套（签的内容 = 发的内容，同一 bodyText） */
 async function sendRequest(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {}
   // 直读存储不经 store（避免循环依赖）；刷新后重放天然读到新令牌
@@ -88,12 +89,15 @@ async function sendRequest(path: string, options: RequestOptions): Promise<Respo
   if (stored?.accessToken) {
     headers.Authorization = `Bearer ${stored.accessToken}`
   }
-  let body: string | undefined
-  if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    body = JSON.stringify(options.body)
+  // 先序列化再签名：bodyText 本体作为请求体发送，不重复序列化（与运营站拦截器行为对齐）
+  const bodyText = options.body !== undefined ? serializeBody(options.body) : ''
+  if (SIGNATURE_WRITE_METHODS.includes((options.method ?? 'GET').toLowerCase())) {
+    Object.assign(headers, signRequest(options.method ?? 'GET', path, bodyText))
   }
-  return fetch(`${BASE_URL}${path}`, { method: options.method ?? 'GET', headers, body })
+  if (bodyText !== '') {
+    headers['Content-Type'] = 'application/json'
+  }
+  return fetch(`${BASE_URL}${path}`, { method: options.method ?? 'GET', headers, body: bodyText === '' ? undefined : bodyText })
 }
 
 /** 解析统一响应：非 JSON 或缺业务码视为网络层异常（code -1） */
@@ -125,10 +129,13 @@ async function doRefresh(): Promise<boolean> {
     return false
   }
   try {
+    // 刷新同为写方法，同样须携带签名头（后端全局守卫对会员域同等生效）
+    const refreshBody = JSON.stringify({ refreshToken: stored.refreshToken })
+    const signHeaders = signRequest('POST', REFRESH_TOKEN_PATH, refreshBody)
     const response = await fetch(`${BASE_URL}${REFRESH_TOKEN_PATH}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: stored.refreshToken }),
+      headers: { 'Content-Type': 'application/json', ...signHeaders },
+      body: refreshBody,
     })
     const payload = (await response.json()) as ApiResponse<TokenPair>
     if (payload.code !== 0 || !payload.data) {

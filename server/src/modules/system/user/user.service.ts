@@ -156,10 +156,13 @@ export class UserService {
   /**
    * 初始口令三级兜底链：参数表 system.user.init-password → env 的 user.initPassword → 'admin123' 硬兜底。
    * 参数表直查库，改值即刻生效（无需重启）。
+   * 参数种子占位默认值（'admin123'）视为「未配置」继续走 env——否则种子默认值永远挡住 env，
+   * 部署时 USER_INIT_PASSWORD 形同虚设，任何新库都会以弱口令 admin123 初始化（UAT 部署实测暴露）。
+   * 代价是参数被显式改回 admin123 也会落 env，安全语义优先，属可接受权衡。
    */
   private async getInitPassword(): Promise<string> {
     const fromConfigTable = await this.systemConfigService.getValueByKey(CONFIG_KEY_USER_INIT_PASSWORD)
-    if (fromConfigTable !== null)
+    if (fromConfigTable !== null && fromConfigTable !== 'admin123')
       return fromConfigTable
     return this.configService.get<string>('user.initPassword') ?? 'admin123'
   }

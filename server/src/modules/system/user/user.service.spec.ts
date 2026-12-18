@@ -134,6 +134,12 @@ describe('UserService 初始口令三级兜底链', () => {
     expect(bcrypt.compareSync('env-pass', String(saved[0].password))).toBe(true)
   })
 
+  it('参数表为种子占位 admin123 应视为未配置并回退 env（否则种子默认值挡住部署口令）', async () => {
+    const { service, saved } = makeService({ configTableValue: 'admin123', envValue: 'env-pass' })
+    await service.create({ username: 'alice', nickname: '爱丽丝' })
+    expect(bcrypt.compareSync('env-pass', String(saved[0].password))).toBe(true)
+  })
+
   it('参数表与 env 皆未配置应硬兜底 admin123', async () => {
     const { service, saved } = makeService({ configTableValue: null, envValue: undefined })
     await service.create({ username: 'alice', nickname: '爱丽丝' })
