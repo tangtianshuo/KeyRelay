@@ -41,12 +41,13 @@ function makeStubs(options: {
       if (where.id) {
         return Promise.resolve(inquiries.find(i => i.id === where.id && (where.memberId === undefined || i.memberId === where.memberId)) ?? null)
       }
-      // 24h 去重查询：memberId + quoteId + status（数组 = IN 语义，仅进行中状态阻断）
-      const statusFilter = where.status
+      // 24h 去重查询：memberId + quoteId + status（In() FindOperator → 取 .value 数组做 IN 语义）
+      const statusFilter = where.status as { value?: string[] } | string | undefined
+      const statusValues = statusFilter !== undefined && typeof statusFilter === 'object' ? statusFilter.value ?? [] : undefined
       return Promise.resolve(inquiries.find(i =>
         i.memberId === where.memberId
         && i.quoteId === where.quoteId
-        && (statusFilter === undefined || (Array.isArray(statusFilter) ? statusFilter.includes(i.status) : i.status === statusFilter))) ?? null)
+        && (statusValues === undefined || statusValues.includes(i.status))) ?? null)
     }),
     update: jest.fn(() => Promise.resolve({ affected: options.updateAffected ?? 1 })),
     find: jest.fn(() => Promise.resolve([])),

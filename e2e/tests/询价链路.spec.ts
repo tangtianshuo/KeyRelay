@@ -112,6 +112,13 @@ test.describe('询价链路（真实后端）', () => {
     await page.getByRole('button', { name: '提交询价' }).click()
     await page.waitForURL(/my\/inquiries/, { timeout: 10_000 })
     await expect(page.getByText('待跟进').first()).toBeVisible({ timeout: 10_000 })
+
+    // 24h 去重防线（真实 TypeORM 行为守护——stub 镜像不了 In() 查询语义）：
+    // API 同报价再次提交应被 700900002 拒绝
+    const dup = await apiJson(page.request as unknown as APIRequestContext, buyerToken, 'POST', '/store/inquiries', {
+      quoteId, monthlyCents: 1, contactPhone: '13911112222',
+    })
+    expect(dup.code, `重复询价应被去重拒绝：${dup.message}`).toBe(700900002)
   }))
 
   test('运营队列推进并交付填 key → 买家查看 key 得原文', skipIfNoBackend(async ({ page }) => {

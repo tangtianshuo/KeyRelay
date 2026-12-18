@@ -8,7 +8,7 @@
  */
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { Brackets } from 'typeorm'
+import { Brackets, In } from 'typeorm'
 import type { Repository } from 'typeorm'
 
 import type {
@@ -72,9 +72,10 @@ export class InquiryService {
       throw businessError(ShopErrorCode.INQUIRY_QUOTE_NOT_OPEN.message, { code: ShopErrorCode.INQUIRY_QUOTE_NOT_OPEN })
     }
 
-    // 24h 去重：同会员 + 同报价存在进行中询价（待跟进 / 已联系 / 已报价 / 已付款）即拒——防刷与防撮合混乱
+    // 24h 去重：同会员 + 同报价存在进行中询价（待跟进 / 已联系 / 已报价 / 已付款）即拒——防刷与防撮合混乱。
+    // status 必须用 In() 操作符（裸数组会被绑定成单值比较永不命中——上海 UAT 冒烟实测暴露）
     const openExisted = await this.inquiryRepository.findOne({
-      where: { memberId, quoteId: quote.id, status: INQUIRY_OPEN_STATUS as unknown as string },
+      where: { memberId, quoteId: quote.id, status: In(INQUIRY_OPEN_STATUS) },
     })
     if (openExisted) {
       throw businessError(`${ShopErrorCode.INQUIRY_DUPLICATED.message}（原单处理中）`, { code: ShopErrorCode.INQUIRY_DUPLICATED })
