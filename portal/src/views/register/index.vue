@@ -2,105 +2,80 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: 会员注册页：账号 + 昵称（可选）+ 密码 + 确认密码（password 凭证类型），
- * 注册即登录——成功后进入供应商工作台（或按 redirect 回跳参数返回受限页）
+ * 描述: 采购账号注册页（Tailwind 体系）：账号 + 昵称（可选）+ 密码 + 确认密码，注册即登录
+ * （role=buyer）——成功后回采购区首页；供应商入口引导至入驻注册页
 -->
 <template>
-  <div class="portal-login">
-    <RouterLink class="portal-brand portal-login-brand" to="/">
-      KeyRelay
-    </RouterLink>
+  <div class="ui-container flex min-h-screen items-center justify-center py-10">
+    <div class="w-full max-w-sm">
+      <RouterLink class="mb-8 flex items-center justify-center gap-2" to="/">
+        <span aria-hidden="true" class="grid size-8 place-items-center rounded-lg bg-primary text-base font-black text-primary-fg">K</span>
+        <span class="text-lg font-bold text-fg">KeyRelay</span>
+      </RouterLink>
 
-    <form class="portal-login-card" novalidate @submit.prevent="handleRegister">
-      <h1 class="portal-login-title">
-        会员注册
-      </h1>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="register-account">账号</label>
-        <input
-          id="register-account"
-          v-model.trim="account"
-          class="portal-input"
-          type="text"
-          maxlength="32"
-          autocomplete="username"
-          placeholder="4-32 位字母、数字或下划线"
-        >
-        <p v-if="fieldError.account" class="portal-field-error">
-          {{ fieldError.account }}
+      <UiCard class="p-6">
+        <h1 class="mb-6 text-lg font-semibold text-fg">
+          注册采购账号
+        </h1>
+        <form class="flex flex-col gap-4" novalidate @submit.prevent="handleRegister">
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">账号</span>
+            <UiInput v-model="account" maxlength="32" autocomplete="username" placeholder="4-32 位字母、数字或下划线" />
+            <span v-if="fieldError.account" class="mt-1 block text-xs text-danger">{{ fieldError.account }}</span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">昵称（可选）</span>
+            <UiInput v-model="nickname" maxlength="64" placeholder="未填写时系统自动生成" />
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">密码</span>
+            <UiInput
+              v-model="password"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="8-64 位，须包含字母与数字"
+            />
+            <span v-if="fieldError.password" class="mt-1 block text-xs text-danger">{{ fieldError.password }}</span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">确认密码</span>
+            <UiInput
+              v-model="confirmPassword"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="请再次输入密码"
+            />
+            <span v-if="fieldError.confirm" class="mt-1 block text-xs text-danger">{{ fieldError.confirm }}</span>
+          </label>
+          <p v-if="submitError" class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            {{ submitError }}
+          </p>
+          <UiButton
+            variant="primary"
+            size="lg"
+            type="submit"
+            class="w-full"
+            :loading="submitting"
+          >
+            {{ submitting ? '注册中…' : '注册' }}
+          </UiButton>
+        </form>
+        <p class="mt-5 text-center text-xs text-muted">
+          想在平台供货？
+          <RouterLink class="font-medium text-primary hover:underline" to="/register-supplier">
+            供应商入驻注册
+          </RouterLink>
         </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="register-nickname">昵称（可选）</label>
-        <input
-          id="register-nickname"
-          v-model.trim="nickname"
-          class="portal-input"
-          type="text"
-          maxlength="64"
-          placeholder="未填写时系统自动生成"
-        >
-        <p v-if="fieldError.nickname" class="portal-field-error">
-          {{ fieldError.nickname }}
+        <p class="mt-2 text-center text-xs text-muted">
+          已有账号？
+          <RouterLink class="font-medium text-primary hover:underline" :to="loginLink">
+            直接登录
+          </RouterLink>
         </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="register-password">密码</label>
-        <input
-          id="register-password"
-          v-model="password"
-          class="portal-input"
-          type="password"
-          maxlength="64"
-          autocomplete="new-password"
-          placeholder="8-64 位，须包含字母与数字"
-        >
-        <p v-if="fieldError.password" class="portal-field-error">
-          {{ fieldError.password }}
-        </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="register-confirm">确认密码</label>
-        <input
-          id="register-confirm"
-          v-model="confirmPassword"
-          class="portal-input"
-          type="password"
-          maxlength="64"
-          autocomplete="new-password"
-          placeholder="请再次输入密码"
-        >
-        <p v-if="fieldError.confirm" class="portal-field-error">
-          {{ fieldError.confirm }}
-        </p>
-      </div>
-
-      <p v-if="submitError" class="portal-alert portal-alert-danger">
-        {{ submitError }}
-      </p>
-
-      <button class="portal-button portal-button-block" type="submit" :disabled="submitting">
-        {{ submitting ? '注册中…' : '注册' }}
-      </button>
-      <p class="portal-login-hint">
-        想在平台供货？<RouterLink class="portal-inline-link" to="/register-supplier">
-          供应商入驻注册
-        </RouterLink>
-      </p>
-      <p class="portal-login-hint">
-        已有账号？<RouterLink class="portal-inline-link" :to="loginLink">
-          直接登录
-        </RouterLink>
-      </p>
-    </form>
-
-    <p class="portal-login-footer">
-      © 2026 KeyRelay · 备案号占位
-    </p>
+      </UiCard>
+    </div>
   </div>
 </template>
 
@@ -109,6 +84,9 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { resolveErrorMessage } from '@/api/http'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ACCOUNT_PATTERN, PASSWORD_PATTERN } from '@/utils/validators'
 
@@ -122,7 +100,7 @@ const account = ref('')
 const nickname = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const fieldError = reactive({ account: '', nickname: '', password: '', confirm: '' })
+const fieldError = reactive({ account: '', password: '', confirm: '' })
 const submitError = ref('')
 const submitting = ref(false)
 
@@ -133,15 +111,14 @@ const redirectPath = computed(() => {
 })
 
 const loginLink = computed(() => {
-  return redirectPath.value === '/workbench' ? '/login' : `/login?redirect=${encodeURIComponent(redirectPath.value)}`
+  return redirectPath.value === '/' ? '/login' : `/login?redirect=${encodeURIComponent(redirectPath.value)}`
 })
 
 function validate(): boolean {
   fieldError.account = ACCOUNT_PATTERN.test(account.value) ? '' : '账号须为 4-32 位字母、数字或下划线'
-  fieldError.nickname = nickname.value.length <= 64 ? '' : '昵称不能超过 64 个字符'
   fieldError.password = PASSWORD_PATTERN.test(password.value) ? '' : '密码须为 8-64 位且同时包含字母与数字'
   fieldError.confirm = confirmPassword.value === password.value ? '' : '两次输入的密码不一致'
-  return !fieldError.account && !fieldError.nickname && !fieldError.password && !fieldError.confirm
+  return !fieldError.account && !fieldError.password && !fieldError.confirm
 }
 
 async function handleRegister() {

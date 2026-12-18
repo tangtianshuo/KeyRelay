@@ -10,8 +10,8 @@ test.describe('门户站点（portal）', () => {
     await page.goto(PORTAL_BASE)
     await expect(page).toHaveTitle(/KeyRelay/)
     await expect(page.getByRole('link', { name: 'KeyRelay' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: '虚拟密钥安全交付平台' })).toBeVisible()
-    await expect(page.getByText('商品目录', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '官 key 分发平台' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '自营商品' })).toBeVisible()
   })
 
   test('登录页应渲染真实表单且可交互（会员会话 M1 已接入）', async ({ page }) => {
@@ -38,6 +38,6 @@ test.describe('门户站点（portal）', () => {
     await page.getByRole('link', { name: '会员登录' }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.getByRole('link', { name: 'KeyRelay' }).first().click()
-    await expect(page.getByText('商品目录', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '自营商品' })).toBeVisible()
   })
 })

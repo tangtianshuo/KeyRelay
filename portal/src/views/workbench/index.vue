@@ -2,112 +2,88 @@
  * 作者: Void
  * 创建: 2026-12-18
  *
- * 描述: 供应商工作台（v2 报价分发模式）：我的资料（资质选填 / 联系方式 / 售卖能力）+ 我的报价
- * （新增即上架 / 改价即时生效 / 暂停恢复 / 延期——供应商端重新设计 §5.2 / §5.3）。
- * 注册即开通无审核；自营商品与卡密导入属平台自营特例，不在此工作台（API 层保留）
+ * 描述: 供应商工作台（Tailwind + 动效体系）：我的资料（资质选填 / 联系方式 / 售卖能力分组表单）+
+ * 我的报价（新增即上架 / 改价即时生效 / 暂停恢复 / 延期；BorderBeam 状态卡）
+ * （供应商端重新设计 §5.2 / §5.3；自营商品与卡密导入属平台自营特例，不在此工作台）
 -->
 <template>
-  <main class="portal-main">
-    <div class="portal-container">
-      <h1 class="portal-page-title">
-        供应商工作台
-      </h1>
+  <main class="ui-container min-h-screen py-8">
+    <h1 class="mb-5 text-2xl font-bold text-fg">
+      供应商工作台
+    </h1>
 
-      <div v-if="loadError" class="portal-card">
-        <p class="portal-alert portal-alert-danger">
-          {{ loadError }}
-        </p>
-        <button class="portal-button" type="button" @click="reload">
-          重新加载
-        </button>
-      </div>
+    <div v-if="loadError" class="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+      {{ loadError }}
+    </div>
 
-      <template v-else-if="profile">
-        <!-- ===== 资料卡：编号 / 简称 / 状态徽章 + 分组编辑 ===== -->
-        <section class="portal-card">
-          <div class="workbench-section-head">
-            <h2 class="portal-card-title">
-              我的供应商资料
-            </h2>
-            <span class="workbench-code">{{ profile.code }}</span>
-            <span class="workbench-badge" :class="`workbench-badge-${profile.status}`">
-              {{ statusText(profile.status) }}
+    <template v-if="profile">
+      <!-- ===== 状态卡（BorderBeam 强调）===== -->
+      <FadeIn>
+        <UiCard class="relative overflow-hidden p-5">
+          <BorderBeam radius="12px" :duration="6" />
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="grid size-10 place-items-center rounded-xl bg-primary-soft font-mono-ui text-sm font-bold text-primary">
+              {{ profile.code }}
             </span>
+            <div>
+              <div class="font-bold text-fg">
+                {{ profile.shortName }}
+              </div>
+              <div class="text-xs text-muted">
+                {{ statusText(profile.status) }} · 入驻于 {{ formatDate(profile.createTime) }}
+              </div>
+            </div>
+          </div>
+        </UiCard>
+      </FadeIn>
+
+      <!-- ===== 我的资料 ===== -->
+      <FadeIn :delay="0.08">
+        <UiCard class="mt-4 p-5">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="m-0 text-base font-bold text-fg">
+              我的资料
+            </h2>
+            <UiButton size="sm" @click="toggleProfileForm">
+              {{ profileFormVisible ? '收起' : '编辑资料' }}
+            </UiButton>
+          </div>
+          <div class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+            <div><span class="text-muted">联系方式：</span>{{ contactSummary || '未填写' }}</div>
+            <div><span class="text-muted">官 key 来源：</span>{{ sourceSummary }}</div>
+            <div><span class="text-muted">版本：</span>{{ versionText }} · {{ profile.overseasAvailable ? '可海外' : '仅国内' }}</div>
+            <div><span class="text-muted">交付：</span>{{ profile.canSupplyKey ? '现货直供' : '需现充' }} · {{ leadTimeText }}</div>
+            <div><span class="text-muted">开票：</span>{{ invoiceText }}</div>
+            <div><span class="text-muted">结算：</span>{{ settleText }}</div>
           </div>
 
-          <dl class="workbench-profile-grid">
-            <div class="workbench-profile-item">
-              <dt>公开简称</dt>
-              <dd>{{ profile.shortName }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>联系方式</dt>
-              <dd>{{ contactSummary || '未填写' }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>官 key 来源</dt>
-              <dd>{{ sourceSummary }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>版本 / 海外可用</dt>
-              <dd>{{ versionText }} · {{ profile.overseasAvailable ? '可海外' : '仅国内' }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>交付</dt>
-              <dd>{{ profile.canSupplyKey ? '现货直供' : '需现充' }} · {{ leadTimeText }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>开票 / 对公</dt>
-              <dd>{{ invoiceText }} · {{ profile.corpPay ? '支持对公' : '不支持对公' }}</dd>
-            </div>
-            <div class="workbench-profile-item">
-              <dt>结算</dt>
-              <dd>{{ settleText }}</dd>
-            </div>
-          </dl>
-
-          <button class="portal-button" type="button" @click="openProfileForm">
-            {{ profileFormVisible ? '收起编辑' : '编辑资料' }}
-          </button>
-          <p v-if="profileNotice" class="portal-alert portal-alert-success">
+          <p v-if="profileNotice" class="mt-3 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">
             {{ profileNotice }}
           </p>
-          <p v-if="profileError" class="portal-alert portal-alert-danger">
+          <p v-if="profileError" class="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
             {{ profileError }}
           </p>
 
-          <form v-if="profileFormVisible" class="workbench-form" novalidate @submit.prevent="saveProfile">
-            <h3 class="workbench-form-title">
-              联系方式（至少保留一项，仅平台可见，公开页绝不展示）
-            </h3>
-            <div class="workbench-form-grid">
-              <label class="portal-field">
-                <span class="portal-field-label">微信</span>
-                <input v-model.trim="profileForm.contactWx" class="portal-input" type="text" maxlength="64">
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">手机号</span>
-                <input v-model.trim="profileForm.contactPhone" class="portal-input" type="tel" maxlength="32">
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">邮箱</span>
-                <input v-model.trim="profileForm.contactEmail" class="portal-input" type="email" maxlength="128">
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">Telegram / 其他 IM</span>
-                <input v-model.trim="profileForm.contactTg" class="portal-input" type="text" maxlength="64">
-              </label>
+          <form v-if="profileFormVisible" class="mt-4 flex flex-col gap-4 border-t border-dashed border-border pt-4" novalidate @submit.prevent="saveProfile">
+            <div>
+              <h3 class="mb-2 text-[13px] font-semibold text-muted">
+                联系方式（至少保留一项，仅平台可见，公开页绝不展示）
+              </h3>
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <UiInput v-model="profileForm.contactWx" placeholder="微信" />
+                <UiInput v-model="profileForm.contactPhone" type="tel" placeholder="手机号" />
+                <UiInput v-model="profileForm.contactEmail" type="email" placeholder="邮箱" />
+                <UiInput v-model="profileForm.contactTg" placeholder="Telegram / 其他 IM" />
+              </div>
             </div>
-
-            <h3 class="workbench-form-title">
-              主体资质（全部选填，开专票 / 签合同时再补齐）
-            </h3>
-            <div class="workbench-form-grid">
-              <label class="portal-field">
-                <span class="portal-field-label">主体类型</span>
-                <select v-model="profileForm.subjectType" class="portal-input">
+            <div>
+              <h3 class="mb-2 text-[13px] font-semibold text-muted">
+                主体资质（全部选填，开专票 / 签合同时再补齐）
+              </h3>
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <UiInput v-model="profileForm.subjectType" as="select">
                   <option value="">
-                    未填写
+                    未选择主体类型
                   </option>
                   <option value="corp">
                     企业
@@ -115,52 +91,33 @@
                   <option value="person">
                     个人
                   </option>
-                </select>
-              </label>
-              <template v-if="profileForm.subjectType === 'corp'">
-                <label class="portal-field">
-                  <span class="portal-field-label">企业主体全称</span>
-                  <input v-model.trim="profileForm.corpName" class="portal-input" type="text" maxlength="128">
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">统一社会信用代码</span>
-                  <input v-model.trim="profileForm.creditCode" class="portal-input" type="text" maxlength="64">
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">法人</span>
-                  <input v-model.trim="profileForm.legalPerson" class="portal-input" type="text" maxlength="64">
-                </label>
-              </template>
-              <template v-if="profileForm.subjectType === 'person'">
-                <label class="portal-field">
-                  <span class="portal-field-label">姓名</span>
-                  <input v-model.trim="profileForm.personName" class="portal-input" type="text" maxlength="64">
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">身份证后四位</span>
-                  <input v-model.trim="profileForm.personIdLast4" class="portal-input" type="text" maxlength="4">
-                </label>
-              </template>
+                </UiInput>
+                <template v-if="profileForm.subjectType === 'corp'">
+                  <UiInput v-model="profileForm.corpName" placeholder="企业主体全称" />
+                  <UiInput v-model="profileForm.creditCode" placeholder="统一社会信用代码" />
+                  <UiInput v-model="profileForm.legalPerson" placeholder="法人" />
+                </template>
+                <template v-if="profileForm.subjectType === 'person'">
+                  <UiInput v-model="profileForm.personName" placeholder="姓名" />
+                  <UiInput v-model="profileForm.personIdLast4" placeholder="身份证后四位" />
+                </template>
+              </div>
             </div>
-
-            <h3 class="workbench-form-title">
-              售卖能力（决定大厅筛选维度，请如实填写）
-            </h3>
-            <div class="workbench-form-grid">
-              <label class="portal-field">
-                <span class="portal-field-label">官 key 来源（多选）</span>
-                <select v-model="profileForm.keySourceTypes" class="portal-input" multiple>
-                  <option value="direct">
-                    原厂直采
-                  </option>
-                  <option value="cloud">
-                    云厂商
-                  </option>
-                </select>
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">版本</span>
-                <select v-model="profileForm.versions" class="portal-input">
+            <div>
+              <h3 class="mb-2 text-[13px] font-semibold text-muted">
+                售卖能力（决定大厅筛选维度，请如实填写）
+              </h3>
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <label class="flex items-center gap-2 text-sm text-muted">
+                  <input v-model="hasDirect" type="checkbox" class="accent-[var(--ui-primary)]">
+                  原厂直采
+                </label>
+                <label class="flex items-center gap-2 text-sm text-muted">
+                  <input v-model="hasCloud" type="checkbox" class="accent-[var(--ui-primary)]">
+                  云厂商
+                </label>
+                <UiInput v-model="cloudVendorsText" placeholder="云厂商清单（逗号分隔）" />
+                <UiInput v-model="profileForm.versions" as="select">
                   <option value="cn">
                     国内版
                   </option>
@@ -170,25 +127,18 @@
                   <option value="both">
                     双版本
                   </option>
-                </select>
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">云厂商清单（逗号分隔，如 azure,aliyun）</span>
-                <input v-model.trim="cloudVendorsText" class="portal-input" type="text">
-              </label>
-              <label class="portal-field portal-field-check">
-                <input v-model="profileForm.overseasAvailable" type="checkbox">
-                <span>海外可用</span>
-              </label>
-              <label class="portal-field portal-field-check">
-                <input v-model="profileForm.canSupplyKey" type="checkbox">
-                <span>能直接提供 key（现货）</span>
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">交付时效</span>
-                <select v-model="profileForm.leadTime" class="portal-input">
+                </UiInput>
+                <label class="flex items-center gap-2 text-sm text-muted">
+                  <input v-model="profileForm.overseasAvailable" type="checkbox" class="accent-[var(--ui-primary)]">
+                  海外可用
+                </label>
+                <label class="flex items-center gap-2 text-sm text-muted">
+                  <input v-model="profileForm.canSupplyKey" type="checkbox" class="accent-[var(--ui-primary)]">
+                  能直接提供 key（现货）
+                </label>
+                <UiInput v-model="profileForm.leadTime" as="select">
                   <option value="instant">
-                    即时
+                    即时交付
                   </option>
                   <option value="1h">
                     1 小时内
@@ -202,15 +152,12 @@
                   <option value="scheduled">
                     需预约
                   </option>
-                </select>
-              </label>
-              <label class="portal-field portal-field-check">
-                <input v-model="profileForm.corpPay" type="checkbox">
-                <span>支持对公</span>
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">开票</span>
-                <select v-model="profileForm.invoiceType" class="portal-input">
+                </UiInput>
+                <label class="flex items-center gap-2 text-sm text-muted">
+                  <input v-model="profileForm.corpPay" type="checkbox" class="accent-[var(--ui-primary)]">
+                  支持对公
+                </label>
+                <UiInput v-model="profileForm.invoiceType" as="select">
                   <option value="none">
                     不开票
                   </option>
@@ -220,21 +167,9 @@
                   <option value="special">
                     专票
                   </option>
-                </select>
-              </label>
-              <label v-if="profileForm.invoiceType === 'special'" class="portal-field">
-                <span class="portal-field-label">专票税率（‰）</span>
-                <input
-                  v-model.number="profileForm.invoiceRatePermille"
-                  class="portal-input"
-                  type="number"
-                  min="0"
-                  max="1000"
-                >
-              </label>
-              <label class="portal-field">
-                <span class="portal-field-label">结算方式</span>
-                <select v-model="profileForm.settleMode" class="portal-input">
+                </UiInput>
+                <UiInput v-if="profileForm.invoiceType === 'special'" v-model="invoiceRatePermille" type="number" placeholder="专票税率（‰）" />
+                <UiInput v-model="profileForm.settleMode" as="select">
                   <option value="cash">
                     现结
                   </option>
@@ -244,240 +179,220 @@
                   <option value="credit">
                     账期
                   </option>
-                </select>
-              </label>
-              <template v-if="profileForm.settleMode === 'prepay'">
-                <label class="portal-field">
-                  <span class="portal-field-label">预付比例（‰）</span>
-                  <input
-                    v-model.number="profileForm.prepayPermille"
-                    class="portal-input"
-                    type="number"
-                    min="1"
-                    max="1000"
-                  >
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">预付金额门槛（元，按原价计）</span>
-                  <input v-model.number="prepayThresholdYuan" class="portal-input" type="number" min="1">
-                </label>
-              </template>
-              <label v-if="profileForm.settleMode === 'credit'" class="portal-field">
-                <span class="portal-field-label">账期天数</span>
-                <input v-model.number="profileForm.creditDays" class="portal-input" type="number" min="1">
-              </label>
+                </UiInput>
+                <UiInput v-if="profileForm.settleMode === 'prepay'" v-model="prepayPermille" type="number" placeholder="预付比例（‰）" />
+                <UiInput v-if="profileForm.settleMode === 'prepay'" v-model="prepayThresholdYuan" type="number" placeholder="预付金额门槛（元）" />
+                <UiInput v-if="profileForm.settleMode === 'credit'" v-model="creditDays" type="number" placeholder="账期天数" />
+              </div>
             </div>
-
-            <button class="portal-button portal-button-primary" type="submit" :disabled="profileSaving">
-              {{ profileSaving ? '保存中…' : '保存资料' }}
-            </button>
+            <UiButton variant="primary" type="submit" :loading="profileSaving" class="self-start">
+              保存资料（即时生效）
+            </UiButton>
           </form>
-        </section>
+        </UiCard>
+      </FadeIn>
 
-        <!-- ===== 报价卡：新增即上架 / 改价即时生效 / 暂停恢复 / 延期 ===== -->
-        <section class="portal-card">
-          <div class="workbench-section-head">
-            <h2 class="portal-card-title">
+      <!-- ===== 我的报价 ===== -->
+      <FadeIn :delay="0.16">
+        <UiCard class="mt-4 p-5">
+          <div class="mb-3 flex flex-wrap items-center gap-2">
+            <h2 class="m-0 text-base font-bold text-fg">
               我的报价
             </h2>
-            <div class="workbench-filter">
+            <div class="flex gap-1.5">
               <button
                 v-for="opt in quoteStatusOptions"
                 :key="opt.value"
-                class="workbench-filter-item"
-                :class="{ 'workbench-filter-active': quoteStatus === opt.value }"
                 type="button"
+                :class="[
+                  'rounded-full px-3 py-1 text-[13px] transition',
+                  quoteStatus === opt.value ? 'bg-primary text-primary-fg' : 'border border-border text-muted hover:border-primary/50 hover:text-primary',
+                ]"
                 @click="switchQuoteStatus(opt.value)"
               >
                 {{ opt.label }}
               </button>
             </div>
-            <button class="portal-button portal-button-primary" type="button" :disabled="profile.status !== 'active'" @click="openQuoteForm">
+            <UiButton
+              variant="primary"
+              size="sm"
+              class="ml-auto"
+              :disabled="profile.status !== 'active'"
+              @click="openQuoteForm"
+            >
               新增报价
-            </button>
+            </UiButton>
           </div>
-          <p v-if="profile.status === 'suspended'" class="portal-alert portal-alert-danger">
+          <p v-if="profile.status === 'suspended'" class="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
             主体已暂停：报价只读，恢复后才能新增或修改。
           </p>
-          <p v-if="quoteNotice" class="portal-alert portal-alert-success">
+          <p v-if="quoteNotice" class="mb-3 rounded-lg bg-success/10 px-3 py-2 text-xs text-success">
             {{ quoteNotice }}
           </p>
-          <p v-if="quoteError" class="portal-alert portal-alert-danger">
+          <p v-if="quoteError" class="mb-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
             {{ quoteError }}
           </p>
 
-          <div class="portal-table-scroll">
-            <table class="portal-table">
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-sm">
               <thead>
-                <tr>
-                  <th>模型</th>
-                  <th>来源</th>
-                  <th>版本</th>
-                  <th>折扣</th>
-                  <th>含税</th>
-                  <th>状态</th>
-                  <th>有效期至</th>
-                  <th>操作</th>
+                <tr class="border-b border-border text-left text-xs text-muted">
+                  <th class="py-2 pr-3 font-medium">
+                    模型
+                  </th>
+                  <th class="py-2 pr-3 font-medium">
+                    来源
+                  </th>
+                  <th class="py-2 pr-3 font-medium">
+                    版本
+                  </th>
+                  <th class="py-2 pr-3 font-medium">
+                    折扣
+                  </th>
+                  <th class="py-2 pr-3 font-medium">
+                    状态
+                  </th>
+                  <th class="py-2 pr-3 font-medium">
+                    有效期至
+                  </th>
+                  <th class="py-2 font-medium">
+                    操作
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="quote in quotes" :key="quote.id">
-                  <td>
-                    <div class="workbench-model-name">
+                <tr v-for="quote in quotes" :key="quote.id" class="border-b border-border/60 transition hover:bg-primary-soft/40">
+                  <td class="py-2.5 pr-3">
+                    <div class="font-semibold text-fg">
                       {{ quote.modelDisplayName || quote.modelName }}
                     </div>
-                    <div class="workbench-model-vendor">
+                    <div class="text-xs text-muted">
                       {{ quote.vendor }}
                     </div>
                   </td>
-                  <td>{{ sourceText(quote) }}</td>
-                  <td>{{ quote.region === 'overseas' ? '海外版' : '国内版' }}</td>
-                  <td class="workbench-discount">
+                  <td class="py-2.5 pr-3 text-muted">
+                    {{ sourceText(quote) }}
+                  </td>
+                  <td class="py-2.5 pr-3 text-muted">
+                    {{ quote.region === 'overseas' ? '海外版' : '国内版' }}
+                  </td>
+                  <td class="py-2.5 pr-3 font-mono-ui font-bold text-primary">
                     {{ discountText(quote.discountPermille) }}
                   </td>
-                  <td>{{ quote.taxIncluded ? '含税' : '不含税' }}</td>
-                  <td>
-                    <span class="workbench-badge" :class="`workbench-badge-quote-${quote.status}`">
+                  <td class="py-2.5 pr-3">
+                    <UiBadge :variant="quoteStatusVariant(quote.status)">
                       {{ quoteStatusText(quote.status) }}
-                    </span>
+                    </UiBadge>
                   </td>
-                  <td>{{ formatDate(quote.validUntil) }}</td>
-                  <td class="workbench-actions">
+                  <td class="py-2.5 pr-3 text-muted">
+                    {{ formatDate(quote.validUntil) }}
+                  </td>
+                  <td class="flex flex-wrap gap-1.5 py-2.5">
                     <template v-if="quote.status !== 'expired'">
-                      <button class="portal-inline-button" type="button" :disabled="profile.status !== 'active'" @click="openQuoteEdit(quote)">
+                      <UiButton size="sm" variant="ghost" :disabled="profile.status !== 'active'" @click="openQuoteEdit(quote)">
                         编辑
-                      </button>
-                      <button
+                      </UiButton>
+                      <UiButton
                         v-if="quote.status === 'active'"
-                        class="portal-inline-button"
-                        type="button"
+                        size="sm"
+                        variant="ghost"
                         :disabled="profile.status !== 'active'"
                         @click="doPauseQuote(quote)"
                       >
                         暂停
-                      </button>
-                      <button
+                      </UiButton>
+                      <UiButton
                         v-else
-                        class="portal-inline-button"
-                        type="button"
+                        size="sm"
+                        variant="ghost"
                         :disabled="profile.status !== 'active'"
                         @click="doResumeQuote(quote)"
                       >
                         重新上架
-                      </button>
+                      </UiButton>
                     </template>
-                    <button class="portal-inline-button" type="button" :disabled="profile.status !== 'active'" @click="doExtendQuote(quote)">
+                    <UiButton size="sm" variant="ghost" :disabled="profile.status !== 'active'" @click="doExtendQuote(quote)">
                       延期 30 天
-                    </button>
+                    </UiButton>
                   </td>
                 </tr>
                 <tr v-if="quotes.length === 0">
-                  <td colspan="8" class="portal-table-empty">
-                    暂无报价，点击「新增报价」上架你的第一 条报价
+                  <td colspan="7" class="py-8 text-center text-muted">
+                    暂无报价，点击「新增报价」上架你的第一条报价
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </section>
-      </template>
+        </UiCard>
+      </FadeIn>
 
-      <!-- ===== 新增 / 编辑报价弹层 ===== -->
-      <div v-if="quoteFormVisible" class="portal-dialog-mask" @click.self="closeQuoteForm">
-        <div class="portal-dialog portal-dialog-wide" role="dialog" aria-modal="true">
-          <h3 class="portal-dialog-title">
-            {{ quoteEditing ? '编辑报价' : '新增报价' }}
-          </h3>
-          <form class="workbench-form" novalidate @submit.prevent="saveQuote">
-            <template v-if="!quoteEditing">
-              <label class="portal-field">
-                <span class="portal-field-label">模型（平台模型库，不允许自由输入）</span>
-                <select v-model="quoteForm.modelId" class="portal-input" required>
-                  <option value="" disabled>
-                    选择模型
-                  </option>
-                  <option v-for="model in models" :key="model.id" :value="model.id">
-                    {{ model.vendor }} · {{ model.displayName }}
-                  </option>
-                </select>
-              </label>
-              <div class="workbench-form-grid">
-                <label class="portal-field">
-                  <span class="portal-field-label">来源类型</span>
-                  <select v-model="quoteForm.sourceType" class="portal-input">
-                    <option value="direct">
-                      原厂直采
-                    </option>
-                    <option value="cloud">
-                      云厂商
-                    </option>
-                  </select>
-                </label>
-                <label v-if="quoteForm.sourceType === 'cloud'" class="portal-field">
-                  <span class="portal-field-label">云厂商名（如 azure / aliyun）</span>
-                  <input v-model.trim="quoteForm.cloudVendor" class="portal-input" type="text" maxlength="32">
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">版本</span>
-                  <select v-model="quoteForm.region" class="portal-input">
-                    <option value="cn">
-                      国内版
-                    </option>
-                    <option value="overseas">
-                      海外版
-                    </option>
-                  </select>
-                </label>
-                <label class="portal-field">
-                  <span class="portal-field-label">报价有效期（天，默认 30）</span>
-                  <input
-                    v-model.number="quoteForm.validDays"
-                    class="portal-input"
-                    type="number"
-                    min="1"
-                    max="365"
-                  >
-                </label>
-              </div>
-              <label class="portal-field portal-field-check">
-                <input v-model="quoteForm.taxIncluded" type="checkbox">
-                <span>含税报价</span>
-              </label>
-            </template>
-
-            <label class="portal-field">
-              <span class="portal-field-label">折扣（按折填写，如 3.5 折填 3.5；范围 0.1 - 10）</span>
-              <input
-                v-model.number="quoteDiscountInput"
-                class="portal-input"
-                type="number"
-                step="0.05"
-                min="0.1"
-                max="10"
-              >
-              <span class="workbench-field-hint">{{ discountPreview }}</span>
+      <!-- 新增 / 编辑报价弹层 -->
+      <UiDialog :open="quoteFormVisible" :title="quoteEditing ? '编辑报价' : '新增报价'" wide @close="closeQuoteForm">
+        <form class="flex flex-col gap-3" novalidate @submit.prevent="saveQuote">
+          <template v-if="!quoteEditing">
+            <label class="block">
+              <span class="mb-1.5 block text-[13px] font-medium text-muted">模型（平台模型库，不允许自由输入）</span>
+              <UiInput v-model="quoteForm.modelId" as="select">
+                <option value="" disabled>
+                  选择模型
+                </option>
+                <option v-for="model in models" :key="model.id" :value="model.id">
+                  {{ model.vendor }} · {{ model.displayName }}
+                </option>
+              </UiInput>
             </label>
-
-            <label v-if="quoteEditing || quoteFormVisible" class="portal-field">
-              <span class="portal-field-label">买家可见备注（选填，如「限国内调用」「需企业实名」）</span>
-              <input v-model.trim="quoteForm.publicNote" class="portal-input" type="text" maxlength="255">
-            </label>
-
-            <p v-if="quoteFormError" class="portal-alert portal-alert-danger">
-              {{ quoteFormError }}
-            </p>
-            <div class="portal-dialog-actions">
-              <button class="portal-button" type="button" @click="closeQuoteForm">
-                取消
-              </button>
-              <button class="portal-button portal-button-primary" type="submit" :disabled="quoteSaving">
-                {{ quoteSaving ? '提交中…' : quoteEditing ? '保存（即时生效）' : '提交并上架' }}
-              </button>
+            <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <UiInput v-model="quoteForm.sourceType" as="select">
+                <option value="direct">
+                  原厂直采
+                </option>
+                <option value="cloud">
+                  云厂商
+                </option>
+              </UiInput>
+              <UiInput v-if="quoteForm.sourceType === 'cloud'" v-model="quoteForm.cloudVendor" placeholder="云厂商名（如 azure）" />
+              <UiInput v-model="quoteForm.region" as="select">
+                <option value="cn">
+                  国内版
+                </option>
+                <option value="overseas">
+                  海外版
+                </option>
+              </UiInput>
+              <UiInput v-model="quoteForm.validDays" type="number" placeholder="有效期（天，默认 30）" />
             </div>
-          </form>
-        </div>
-      </div>
-    </div>
+            <label class="flex items-center gap-2 text-sm text-muted">
+              <input v-model="quoteForm.taxIncluded" type="checkbox" class="accent-[var(--ui-primary)]">
+              含税报价
+            </label>
+          </template>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">折扣（按折填写，如 3.5 折填 3.5；范围 0.1 - 10）</span>
+            <UiInput
+              v-model="quoteDiscountInput"
+              type="number"
+              step="0.05"
+              min="0.1"
+              max="10"
+            />
+            <span class="mt-1 block text-xs text-muted">折合 {{ ((quoteDiscountInput || 0) * 10).toFixed(1) }}% 原价（千分比 {{ Math.round((quoteDiscountInput || 0) * 100) }}）</span>
+          </label>
+          <UiInput v-model="quoteForm.publicNote" maxlength="255" placeholder="买家可见备注（选填，如「限国内调用」「需企业实名」）" />
+          <p v-if="quoteFormError" class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            {{ quoteFormError }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <UiButton @click="closeQuoteForm">
+              取消
+            </UiButton>
+            <UiButton variant="primary" type="submit" :loading="quoteSaving">
+              {{ quoteSaving ? '提交中…' : quoteEditing ? '保存（即时生效）' : '提交并上架' }}
+            </UiButton>
+          </div>
+        </form>
+      </UiDialog>
+    </template>
   </main>
 </template>
 
@@ -502,6 +417,13 @@ import {
   updateQuote,
   updateSupplierProfile,
 } from '@/api/supply'
+import { BorderBeam, FadeIn } from '@/components/effects'
+import { toast } from '@/components/ui/toast'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 
 defineOptions({ name: 'Workbench' })
 
@@ -515,7 +437,12 @@ const profileError = ref('')
 
 const profileForm = reactive<SupplierProfileUpdatePayload>({})
 const cloudVendorsText = ref('')
+const invoiceRatePermille = ref<number>()
+const prepayPermille = ref<number>()
 const prepayThresholdYuan = ref<number>()
+const creditDays = ref<number>()
+const hasDirect = ref(false)
+const hasCloud = ref(false)
 
 const quoteStatusOptions = [
   { value: '', label: '全部' },
@@ -569,13 +496,16 @@ const settleText = computed(() => {
   if (p.settleMode === 'credit') return `账期 ${p.creditDays ?? 0} 天`
   return '现结'
 })
-const discountPreview = computed(() => `折合 ${((quoteDiscountInput.value || 0) * 10).toFixed(1)}% 原价（千分比 ${Math.round((quoteDiscountInput.value || 0) * 100)}）`)
 
-function statusText(status: string): string {
-  return { active: '在售', suspended: '已暂停', blacklisted: '已拉黑' }[status] ?? status
+function statusText(value: string): string {
+  return { active: '在售', suspended: '已暂停', blacklisted: '已拉黑' }[value] ?? value
 }
-function quoteStatusText(status: string): string {
-  return { active: '在售', paused: '暂停', expired: '已过期' }[status] ?? status
+function quoteStatusText(value: string): string {
+  return { active: '在售', paused: '暂停', expired: '已过期' }[value] ?? value
+}
+function quoteStatusVariant(value: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  const map: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = { active: 'success', paused: 'warning', expired: 'danger' }
+  return map[value] ?? 'neutral'
 }
 function sourceText(quote: QuoteSelfVo): string {
   return quote.sourceType === 'cloud' ? `云厂商 · ${quote.cloudVendor}` : '原厂直采'
@@ -583,12 +513,12 @@ function sourceText(quote: QuoteSelfVo): string {
 function discountText(permille: number): string {
   return `${(permille / 100).toFixed(1)} 折`
 }
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+function formatDate(value: string | Date): string {
+  return new Date(value).toLocaleDateString('zh-CN')
 }
 
-/** 资料回填表单（编辑打开时从 profile 拷贝；jsonb 数组与分→元换算） */
-function openProfileForm(): void {
+/** 展开 / 收起编辑（展开时回填表单：jsonb 数组与分→元换算） */
+function toggleProfileForm(): void {
   if (!profile.value) return
   Object.assign(profileForm, {
     shortName: profile.value.shortName,
@@ -606,22 +536,21 @@ function openProfileForm(): void {
     contactEmail: profile.value.contactEmail,
     contactTg: profile.value.contactTg,
     contactBackup: profile.value.contactBackup,
-    keySourceTypes: [...profile.value.keySourceTypes],
     versions: profile.value.versions,
     overseasAvailable: profile.value.overseasAvailable,
     canSupplyKey: profile.value.canSupplyKey,
     leadTime: profile.value.leadTime,
     corpPay: profile.value.corpPay,
     invoiceType: profile.value.invoiceType,
-    invoiceRatePermille: profile.value.invoiceRatePermille ?? undefined,
     settleMode: profile.value.settleMode,
-    prepayPermille: profile.value.prepayPermille ?? undefined,
-    prepayThresholdCents: profile.value.prepayThresholdCents ?? undefined,
-    creditDays: profile.value.creditDays ?? undefined,
-    minMonthlyCents: profile.value.minMonthlyCents ?? undefined,
   })
+  hasDirect.value = profile.value.keySourceTypes.includes('direct')
+  hasCloud.value = profile.value.keySourceTypes.includes('cloud')
   cloudVendorsText.value = profile.value.cloudVendors.join(',')
+  invoiceRatePermille.value = profile.value.invoiceRatePermille ?? undefined
+  prepayPermille.value = profile.value.prepayPermille ?? undefined
   prepayThresholdYuan.value = profile.value.prepayThresholdCents ? profile.value.prepayThresholdCents / 100 : undefined
+  creditDays.value = profile.value.creditDays ?? undefined
   profileNotice.value = ''
   profileError.value = ''
   profileFormVisible.value = !profileFormVisible.value
@@ -633,15 +562,21 @@ async function saveProfile() {
   profileNotice.value = ''
   profileSaving.value = true
   try {
+    const keySourceTypes = [hasDirect.value ? 'direct' : '', hasCloud.value ? 'cloud' : ''].filter(Boolean)
     const payload: SupplierProfileUpdatePayload = {
       ...profileForm,
+      keySourceTypes,
       cloudVendors: cloudVendorsText.value.split(/[,，]/).map(v => v.trim()).filter(Boolean),
+      invoiceRatePermille: invoiceRatePermille.value ?? undefined,
+      prepayPermille: prepayPermille.value ?? undefined,
       prepayThresholdCents: prepayThresholdYuan.value !== undefined && prepayThresholdYuan.value !== null
         ? Math.round(prepayThresholdYuan.value * 100)
         : undefined,
+      creditDays: creditDays.value ?? undefined,
     }
     profile.value = await updateSupplierProfile(payload)
-    profileNotice.value = '资料已保存（即时生效）'
+    profileNotice.value = ''
+    toast.success('资料已保存（即时生效）')
     profileFormVisible.value = false
   } catch (error) {
     profileError.value = resolveErrorMessage(error, '资料保存失败，请稍后重试')
@@ -672,8 +607,8 @@ async function loadQuotes() {
   }
 }
 
-function switchQuoteStatus(status: string) {
-  quoteStatus.value = status
+function switchQuoteStatus(value: string) {
+  quoteStatus.value = value
   void loadQuotes()
 }
 
@@ -715,7 +650,8 @@ async function saveQuote() {
     if (quoteEditing.value) {
       const payload: QuoteUpdatePayload = { discountPermille: permille, taxIncluded: quoteForm.taxIncluded, publicNote: quoteForm.publicNote }
       await updateQuote(quoteEditing.value.id, payload)
-      quoteNotice.value = '报价已更新（改价即时生效）'
+      quoteNotice.value = ''
+      toast.success('报价已更新（改价即时生效）')
     } else {
       const payload: QuoteCreatePayload = {
         modelId: quoteForm.modelId,
@@ -728,7 +664,8 @@ async function saveQuote() {
         publicNote: quoteForm.publicNote,
       }
       await createQuote(payload)
-      quoteNotice.value = '报价已上架大厅'
+      quoteNotice.value = ''
+      toast.success('报价已上架大厅')
     }
     closeQuoteForm()
     await loadQuotes()
@@ -741,10 +678,9 @@ async function saveQuote() {
 
 async function doPauseQuote(quote: QuoteSelfVo) {
   quoteError.value = ''
-  quoteNotice.value = ''
   try {
     await pauseQuote(quote.id)
-    quoteNotice.value = '报价已暂停（大厅即时下架）'
+    toast.success('报价已暂停（大厅即时下架）')
     await loadQuotes()
   } catch (error) {
     quoteError.value = resolveErrorMessage(error, '操作失败，请稍后重试')
@@ -753,10 +689,9 @@ async function doPauseQuote(quote: QuoteSelfVo) {
 
 async function doResumeQuote(quote: QuoteSelfVo) {
   quoteError.value = ''
-  quoteNotice.value = ''
   try {
     await resumeQuote(quote.id)
-    quoteNotice.value = '报价已重新上架'
+    toast.success('报价已重新上架')
     await loadQuotes()
   } catch (error) {
     quoteError.value = resolveErrorMessage(error, '操作失败：有效期过期的报价请先延期')
@@ -765,10 +700,9 @@ async function doResumeQuote(quote: QuoteSelfVo) {
 
 async function doExtendQuote(quote: QuoteSelfVo) {
   quoteError.value = ''
-  quoteNotice.value = ''
   try {
     await extendQuote(quote.id, 30)
-    quoteNotice.value = '有效期已延长 30 天'
+    toast.success('有效期已延长 30 天')
     await loadQuotes()
   } catch (error) {
     quoteError.value = resolveErrorMessage(error, '操作失败，请稍后重试')
@@ -779,131 +713,3 @@ onMounted(() => {
   void reload()
 })
 </script>
-
-<style scoped>
-.workbench-section-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.workbench-code {
-  font-family: var(--portal-mono, monospace);
-  color: var(--portal-text-secondary, #666);
-}
-
-.workbench-badge {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.workbench-badge-active {
-  background: var(--portal-success-bg, #e6f7ee);
-  color: var(--portal-success, #0a7d43);
-}
-
-.workbench-badge-suspended,
-.workbench-badge-paused {
-  background: var(--portal-warning-bg, #fff4e0);
-  color: var(--portal-warning, #b26b00);
-}
-
-.workbench-badge-blacklisted,
-.workbench-badge-expired {
-  background: var(--portal-danger-bg, #fdeaea);
-  color: var(--portal-danger, #b3261e);
-}
-
-.workbench-profile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 8px 24px;
-  margin: 0 0 16px;
-}
-
-.workbench-profile-item dt {
-  font-size: 12px;
-  color: var(--portal-text-secondary, #666);
-}
-
-.workbench-profile-item dd {
-  margin: 2px 0 0;
-  font-size: 14px;
-}
-
-.workbench-filter {
-  display: flex;
-  gap: 4px;
-}
-
-.workbench-filter-item {
-  border: 1px solid var(--portal-border, #ddd);
-  background: transparent;
-  border-radius: 999px;
-  padding: 3px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.workbench-filter-active {
-  background: var(--portal-primary, #2563eb);
-  color: #fff;
-  border-color: var(--portal-primary, #2563eb);
-}
-
-.workbench-form {
-  border-top: 1px dashed var(--portal-border, #ddd);
-  margin-top: 12px;
-  padding-top: 12px;
-}
-
-.workbench-form-title {
-  font-size: 14px;
-  margin: 12px 0 8px;
-  color: var(--portal-text-secondary, #444);
-}
-
-.workbench-form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px 16px;
-}
-
-.portal-field-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.workbench-model-name {
-  font-weight: 600;
-}
-
-.workbench-model-vendor {
-  font-size: 12px;
-  color: var(--portal-text-secondary, #888);
-}
-
-.workbench-discount {
-  font-family: var(--portal-mono, monospace);
-  font-weight: 700;
-}
-
-.workbench-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.workbench-field-hint {
-  display: block;
-  font-size: 12px;
-  color: var(--portal-text-secondary, #888);
-  margin-top: 4px;
-}
-</style>

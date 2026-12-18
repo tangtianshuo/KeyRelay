@@ -108,7 +108,7 @@ test.describe('询价链路（真实后端）', () => {
 
     await page.getByPlaceholder('用于配货与议价').fill('50000')
     await page.getByPlaceholder('选填，如「一周内」').fill('一周内')
-    await page.getByPlaceholder(/^联系方式至少/).fill('13811112222')
+    await page.getByPlaceholder('手机号').fill('13811112222')
     await page.getByRole('button', { name: '提交询价' }).click()
     await page.waitForURL(/my\/inquiries/, { timeout: 10_000 })
     await expect(page.getByText('待跟进').first()).toBeVisible({ timeout: 10_000 })

@@ -1,12 +1,14 @@
 /// <reference types="vitest/config" />
 // Vite 构建与 Vitest 测试配置：@ 路径别名、门户独立端口 5181 与 /api 后端代理
+import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  // Tailwind CSS v4（CSS-first 配置，见 src/styles/ui.css）负责布局与视觉体系（UI/UX 重构设计 §2）
+  plugins: [vue(), tailwindcss()],
   // 生产以 /portal/ 子路径挂在同一站点下（与运营站 web 同域部署，见 deploy/nginx 站点示例）；
   // 开发态直连 5181 时同样带该前缀（http://localhost:5181/portal/），与生产路径形态保持一致
   base: '/portal/',

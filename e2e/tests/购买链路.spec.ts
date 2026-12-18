@@ -117,7 +117,6 @@ test.describe('全链路购买（真实后端）', () => {
 
   test('门展应展示刚上架的演练商品', skipIfNoBackend(async ({ page }) => {
     await page.goto(PORTAL)
-    await page.getByPlaceholder(/搜索/).fill('e2e 演练商品')
     await expect(page.getByText('e2e 演练商品').first()).toBeVisible({ timeout: 10_000 })
   }))
 
@@ -129,9 +128,8 @@ test.describe('全链路购买（真实后端）', () => {
     await page.getByRole('button', { name: '登录' }).click()
     await expect(page).toHaveURL(/workbench|\/$/)
 
-    // 目录 → 详情
+    // 目录 → 详情（新首页卡片网格直接点击商品卡）
     await page.goto(PORTAL)
-    await page.getByPlaceholder(/搜索/).fill('e2e 演练商品')
     await page.getByText('e2e 演练商品').first().click()
     await expect(page).toHaveURL(/\/product\//)
 

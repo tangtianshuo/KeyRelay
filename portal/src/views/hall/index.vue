@@ -2,102 +2,96 @@
  * 作者: Void
  * 创建: 2026-12-18
  *
- * 描述: 报价大厅（采购人端）：公开白名单报价卡片 + 全维筛选（厂商 / 来源 / 版本 / 折扣区间 / 标签）+
- * 折扣排序；只显折扣不显折后价（平台不维护官方价目）；未登录可浏览，询价须登录采购账号
+ * 描述: 报价大厅（Tailwind + InspiraUI 动效体系）：公开白名单卡片（spotlight 跟随光斑 + stagger
+ * 入场）+ 全维筛选 + 折扣排序；只显折扣不显折后价；未登录可浏览，询价须登录采购账号
  * （报价大厅与询价单设计 §6.1；跳单防线——供应商只出编号与简称）
 -->
 <template>
-  <main class="portal-main">
-    <div class="portal-container">
-      <div class="hall-head">
-        <h1 class="portal-page-title">
-          报价大厅
-        </h1>
-        <span class="hall-subtitle">官 key 分发 · 大厅只比折扣，实际价格以询价沟通为准</span>
-      </div>
+  <main class="ui-container min-h-screen py-8">
+    <div class="mb-5 flex items-baseline gap-4">
+      <h1 class="text-2xl font-bold text-fg">
+        报价大厅
+      </h1>
+      <span class="text-[13px] text-muted">官 key 分发 · 大厅只比折扣，实际价格以询价沟通为准</span>
+    </div>
 
-      <!-- 筛选栏 -->
-      <div class="hall-filters portal-card">
-        <input
-          v-model.trim="filters.keyword"
-          class="portal-input hall-keyword"
-          type="text"
-          placeholder="搜索模型 / 厂商 / 云厂商"
-          @keyup.enter="reload"
-        >
-        <select v-model="filters.sourceType" class="portal-input hall-select">
-          <option value="">
-            全部来源
-          </option>
-          <option value="direct">
-            原厂直采
-          </option>
-          <option value="cloud">
-            云厂商
-          </option>
-        </select>
-        <select v-model="filters.region" class="portal-input hall-select">
-          <option value="">
-            全部版本
-          </option>
-          <option value="cn">
-            国内版
-          </option>
-          <option value="overseas">
-            海外版
-          </option>
-        </select>
-        <select v-model="discountRange" class="portal-input hall-select">
-          <option value="">
-            全部折扣
-          </option>
-          <option value="0-300">
-            ≤ 3 折
-          </option>
-          <option value="300-500">
-            3-5 折
-          </option>
-          <option value="500-700">
-            5-7 折
-          </option>
-          <option value="700-1000">
-            7 折以上
-          </option>
-        </select>
-        <label class="hall-check">
-          <input v-model="filters.overseasOnly" type="checkbox">
-          <span>海外可用</span>
-        </label>
-        <label class="hall-check">
-          <input v-model="filters.canSupplyOnly" type="checkbox">
-          <span>现货直供</span>
-        </label>
-        <label class="hall-check">
-          <input v-model="filters.invoiceOnly" type="checkbox">
-          <span>可开票</span>
-        </label>
-        <label class="hall-check">
-          <input v-model="filters.corpPayOnly" type="checkbox">
-          <span>可对公</span>
-        </label>
-        <button class="portal-button portal-button-primary" type="button" @click="reload">
-          查询
-        </button>
-      </div>
+    <!-- 筛选栏 -->
+    <div class="mb-5 flex flex-wrap items-center gap-2.5 rounded-xl border border-border bg-card p-3">
+      <UiInput v-model="filters.keyword" class="!w-56" placeholder="搜索模型 / 厂商 / 云厂商" @keyup.enter="reload" />
+      <UiInput v-model="filters.sourceType" as="select" class="!w-32">
+        <option value="">
+          全部来源
+        </option>
+        <option value="direct">
+          原厂直采
+        </option>
+        <option value="cloud">
+          云厂商
+        </option>
+      </UiInput>
+      <UiInput v-model="filters.region" as="select" class="!w-28">
+        <option value="">
+          全部版本
+        </option>
+        <option value="cn">
+          国内版
+        </option>
+        <option value="overseas">
+          海外版
+        </option>
+      </UiInput>
+      <UiInput v-model="discountRange" as="select" class="!w-32">
+        <option value="">
+          全部折扣
+        </option>
+        <option value="0-300">
+          ≤ 3 折
+        </option>
+        <option value="300-500">
+          3-5 折
+        </option>
+        <option value="500-700">
+          5-7 折
+        </option>
+        <option value="700-1000">
+          7 折以上
+        </option>
+      </UiInput>
+      <label class="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+        <input v-model="filters.overseasOnly" type="checkbox" class="accent-[var(--ui-primary)]">
+        海外可用
+      </label>
+      <label class="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+        <input v-model="filters.canSupplyOnly" type="checkbox" class="accent-[var(--ui-primary)]">
+        现货直供
+      </label>
+      <label class="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+        <input v-model="filters.invoiceOnly" type="checkbox" class="accent-[var(--ui-primary)]">
+        可开票
+      </label>
+      <label class="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted">
+        <input v-model="filters.corpPayOnly" type="checkbox" class="accent-[var(--ui-primary)]">
+        可对公
+      </label>
+      <UiButton variant="primary" size="sm" @click="reload">
+        查询
+      </UiButton>
+    </div>
 
-      <p v-if="loadError" class="portal-alert portal-alert-danger">
-        {{ loadError }}
-      </p>
+    <p v-if="loadError" class="mb-4 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+      {{ loadError }}
+    </p>
 
-      <!-- 报价卡片 -->
-      <div v-if="quotes.length > 0" class="hall-grid">
-        <article v-for="quote in displayQuotes" :key="quote.id" class="hall-card portal-card">
-          <div class="hall-card-head">
+    <!-- 报价卡片（stagger 入场 + spotlight 跟随光斑） -->
+    <div v-if="quotes.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <FadeIn v-for="(quote, index) in displayQuotes" :key="quote.id" :index="index" :stagger="0.06">
+        <UiCard hoverable spotlight class="flex h-full flex-col gap-3 p-4">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="hall-model">
+              <div class="text-[15px] font-bold text-fg">
                 {{ quote.modelDisplayName || quote.modelName }}
               </div>
-              <div class="hall-vendor">
+              <div class="mt-0.5 text-xs text-muted">
                 {{ quote.vendor }}
                 <template v-if="quote.sourceType === 'cloud'">
                   · 云厂商 {{ quote.cloudVendor }}
@@ -107,124 +101,84 @@
                 </template>
               </div>
             </div>
-            <div class="hall-discount">
+            <div class="font-mono-ui text-[22px] font-extrabold leading-none text-primary">
               {{ discountText(quote.discountPermille) }}
             </div>
           </div>
-          <div class="hall-tags">
-            <span class="hall-tag">{{ quote.region === 'overseas' ? '海外版' : '国内版' }}</span>
-            <span v-if="quote.canSupplyKey" class="hall-tag hall-tag-good">
+          <div class="flex flex-wrap gap-1.5">
+            <UiBadge>{{ quote.region === 'overseas' ? '海外版' : '国内版' }}</UiBadge>
+            <UiBadge v-if="quote.canSupplyKey" variant="success">
               现货直供
-            </span>
-            <span v-if="quote.overseasAvailable" class="hall-tag hall-tag-good">
+            </UiBadge>
+            <UiBadge v-if="quote.overseasAvailable" variant="success">
               海外可用
-            </span>
-            <span v-if="quote.invoiceType !== 'none'" class="hall-tag">
+            </UiBadge>
+            <UiBadge v-if="quote.invoiceType !== 'none'">
               可开{{ quote.invoiceType === 'special' ? '专' : '普' }}票
-            </span>
-            <span v-if="quote.corpPay" class="hall-tag">
+            </UiBadge>
+            <UiBadge v-if="quote.corpPay">
               可对公
-            </span>
-            <span class="hall-tag">
-              {{ leadTimeText(quote.leadTime) }}
-            </span>
+            </UiBadge>
+            <UiBadge>{{ leadTimeText(quote.leadTime) }}</UiBadge>
           </div>
-          <p v-if="quote.publicNote" class="hall-note">
+          <p v-if="quote.publicNote" class="m-0 text-[13px] text-muted">
             {{ quote.publicNote }}
           </p>
-          <div class="hall-card-foot">
-            <span class="hall-supplier">{{ quote.supplierShortName }}（{{ quote.supplierCode }}）</span>
-            <span class="hall-time">{{ sinceText(quote.updateTime) }}更新 · 有效期至 {{ formatDate(quote.validUntil) }}</span>
+          <div class="mt-auto flex items-center justify-between text-xs text-muted">
+            <span class="hall-supplier font-semibold text-fg">{{ quote.supplierShortName }}（{{ quote.supplierCode }}）</span>
+            <span>{{ sinceText(quote.updateTime) }}更新 · 有效期至 {{ formatDate(quote.validUntil) }}</span>
           </div>
-          <button class="portal-button portal-button-block portal-button-primary" type="button" @click="openInquiry(quote)">
+          <UiButton variant="primary" class="w-full" @click="openInquiry(quote)">
             询价
-          </button>
-        </article>
-      </div>
-      <div v-else-if="!loading" class="portal-card hall-empty">
-        <p>没有符合条件的报价，试试放宽筛选条件</p>
-        <p class="hall-empty-sub">
-          或留下需求：在下方选择报价后提交询价，平台会帮你找货
-        </p>
-      </div>
-      <p v-if="total > quotes.length" class="hall-more">
-        共 {{ total }} 条，当前显示前 {{ quotes.length }} 条（可收窄筛选条件）
-      </p>
+          </UiButton>
+        </UiCard>
+      </FadeIn>
     </div>
+    <UiCard v-else-if="!loading" class="p-10 text-center">
+      <p class="m-0 text-fg">
+        没有符合条件的报价，试试放宽筛选条件
+      </p>
+      <p class="mt-1 text-[13px] text-muted">
+        或留下需求：选择报价后提交询价，平台会帮你找货
+      </p>
+    </UiCard>
+    <p v-if="total > quotes.length" class="mt-4 text-center text-[13px] text-muted">
+      共 {{ total }} 条，当前显示前 {{ quotes.length }} 条（可收窄筛选条件）
+    </p>
 
     <!-- 询价弹层 -->
-    <div v-if="inquiryVisible" class="portal-dialog-mask" @click.self="closeInquiry">
-      <div class="portal-dialog" role="dialog" aria-modal="true">
-        <h3 class="portal-dialog-title">
-          提交询价
-        </h3>
-        <p v-if="inquiryQuote" class="hall-inquiry-quote">
-          {{ inquiryQuote.modelDisplayName || inquiryQuote.modelName }} · {{ discountText(inquiryQuote.discountPermille) }} ·
-          {{ inquiryQuote.supplierShortName }}
+    <UiDialog :open="inquiryVisible" title="提交询价" @close="closeInquiry">
+      <p v-if="inquiryQuote" class="mb-3 text-[13px] text-muted">
+        {{ inquiryQuote.modelDisplayName || inquiryQuote.modelName }} · {{ discountText(inquiryQuote.discountPermille) }} ·
+        {{ inquiryQuote.supplierShortName }}
+      </p>
+      <form class="flex flex-col gap-3" novalidate @submit.prevent="submitInquiry">
+        <label class="block">
+          <span class="mb-1.5 block text-[13px] font-medium text-muted">月消耗额度（按官方原价计，元）</span>
+          <UiInput v-model="inquiryForm.monthlyYuan" type="number" placeholder="用于配货与议价" />
+        </label>
+        <div class="grid grid-cols-3 gap-2">
+          <UiInput v-model="inquiryForm.contactPhone" type="tel" maxlength="32" placeholder="手机号" />
+          <UiInput v-model="inquiryForm.contactWx" maxlength="64" placeholder="微信" />
+          <UiInput v-model="inquiryForm.contactEmail" type="email" maxlength="128" placeholder="邮箱" />
+        </div>
+        <span v-if="inquiryFieldError.contact" class="text-xs text-danger">{{ inquiryFieldError.contact }}</span>
+        <UiInput v-model="inquiryForm.company" maxlength="128" placeholder="公司名（选填）" />
+        <UiInput v-model="inquiryForm.note" maxlength="255" placeholder="备注（选填：用途 / 峰值 QPS / 是否需海外 / 是否需发票）" />
+        <UiInput v-model="inquiryForm.expectDelivery" maxlength="64" placeholder="期望交付时间（选填，如「一周内」）" />
+        <p v-if="inquiryError" class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+          {{ inquiryError }}
         </p>
-        <form class="hall-form" novalidate @submit.prevent="submitInquiry">
-          <label class="portal-field">
-            <span class="portal-field-label">月消耗额度（按官方原价计，元）</span>
-            <input
-              v-model.number="inquiryForm.monthlyYuan"
-              class="portal-input"
-              type="number"
-              min="1"
-              placeholder="用于配货与议价"
-              required
-            >
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">联系手机号</span>
-            <input
-              v-model.trim="inquiryForm.contactPhone"
-              class="portal-input"
-              type="tel"
-              maxlength="32"
-              placeholder="联系方式至少填写一项"
-            >
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">联系微信</span>
-            <input v-model.trim="inquiryForm.contactWx" class="portal-input" type="text" maxlength="64">
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">联系邮箱</span>
-            <input v-model.trim="inquiryForm.contactEmail" class="portal-input" type="email" maxlength="128">
-            <span v-if="inquiryFieldError.contact" class="portal-field-error">{{ inquiryFieldError.contact }}</span>
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">公司名（选填）</span>
-            <input v-model.trim="inquiryForm.company" class="portal-input" type="text" maxlength="128">
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">备注（选填：用途 / 峰值 QPS / 是否需海外 / 是否需发票）</span>
-            <input v-model.trim="inquiryForm.note" class="portal-input" type="text" maxlength="255">
-          </label>
-          <label class="portal-field">
-            <span class="portal-field-label">期望交付时间</span>
-            <input
-              v-model.trim="inquiryForm.expectDelivery"
-              class="portal-input"
-              type="text"
-              maxlength="64"
-              placeholder="选填，如「一周内」"
-            >
-          </label>
-          <p v-if="inquiryError" class="portal-alert portal-alert-danger">
-            {{ inquiryError }}
-          </p>
-          <div class="portal-dialog-actions">
-            <button class="portal-button" type="button" @click="closeInquiry">
-              取消
-            </button>
-            <button class="portal-button portal-button-primary" type="submit" :disabled="submitting">
-              {{ submitting ? '提交中…' : '提交询价' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div class="mt-1 flex justify-end gap-2">
+          <UiButton @click="closeInquiry">
+            取消
+          </UiButton>
+          <UiButton variant="primary" type="submit" :loading="submitting">
+            {{ submitting ? '提交中…' : '提交询价' }}
+          </UiButton>
+        </div>
+      </form>
+    </UiDialog>
   </main>
 </template>
 
@@ -234,6 +188,12 @@ import { useRouter } from 'vue-router'
 
 import { resolveErrorMessage } from '@/api/http'
 import { type HallQuoteVo, type InquiryCreatePayload, createInquiry, getHallQuotes } from '@/api/store'
+import { FadeIn } from '@/components/effects'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 import { useAuthStore } from '@/stores/auth'
 
 defineOptions({ name: 'QuoteHall' })
@@ -374,147 +334,3 @@ onMounted(() => {
   void reload()
 })
 </script>
-
-<style scoped>
-.hall-head {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.hall-subtitle {
-  font-size: 13px;
-  color: var(--portal-text-secondary, #777);
-}
-
-.hall-filters {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-}
-
-.hall-keyword {
-  flex: 1;
-  min-width: 180px;
-}
-
-.hall-select {
-  width: auto;
-}
-
-.hall-check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.hall-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
-}
-
-.hall-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.hall-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.hall-model {
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.hall-vendor {
-  font-size: 12px;
-  color: var(--portal-text-secondary, #777);
-  margin-top: 2px;
-}
-
-.hall-discount {
-  font-family: var(--portal-mono, monospace);
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--portal-primary, #2563eb);
-  white-space: nowrap;
-}
-
-.hall-tags {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.hall-tag {
-  font-size: 12px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--portal-border, #ddd);
-  color: var(--portal-text-secondary, #666);
-}
-
-.hall-tag-good {
-  background: var(--portal-success-bg, #e6f7ee);
-  color: var(--portal-success, #0a7d43);
-  border-color: transparent;
-}
-
-.hall-note {
-  font-size: 13px;
-  color: var(--portal-text-secondary, #555);
-  margin: 0;
-}
-
-.hall-card-foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--portal-text-secondary, #888);
-}
-
-.hall-supplier {
-  font-weight: 600;
-}
-
-.hall-empty {
-  text-align: center;
-  padding: 40px 20px;
-}
-
-.hall-empty-sub {
-  font-size: 13px;
-  color: var(--portal-text-secondary, #888);
-}
-
-.hall-more {
-  text-align: center;
-  color: var(--portal-text-secondary, #888);
-  font-size: 13px;
-}
-
-.hall-inquiry-quote {
-  font-size: 13px;
-  color: var(--portal-text-secondary, #666);
-  margin: 0 0 10px;
-}
-
-.hall-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-</style>

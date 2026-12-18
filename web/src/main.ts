@@ -17,6 +17,7 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 import 'vxe-pc-ui/lib/style.css'
 import 'vxe-table/lib/style.css'
 import '@/styles/index.css'
+import '@/styles/ui.css'
 
 import App from './App.vue'
 import { hasPermi } from './directives/has-permi'

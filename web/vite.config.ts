@@ -1,12 +1,13 @@
 /// <reference types="vitest/config" />
 // Vite 构建与 Vitest 测试配置：@ 路径别名、开发服务器端口与 /api 后端代理
+import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

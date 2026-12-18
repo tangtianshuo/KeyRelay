@@ -1,0 +1,61 @@
+/*
+ * KeyRelay 运营站 UI 体系（Tailwind CSS v4 CSS-first 入口，UI/UX 重构设计 §2 / §3）：
+ * 关闭 Preflight（遗留 Element Plus 控件过渡期不受 reset 冲击，§2）；语义色挂 CSS variables
+ * 实现明暗双主题（class 策略 html.dark，与既有 --apphub-* 明暗开关联动）
+ */
+@import "tailwindcss/theme.css" theme(reference);
+@import "tailwindcss/utilities";
+
+/* class 策略暗色变体（html.dark） */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ===== 语义色变量（明色默认 / .dark 覆盖；品牌延续运营站蓝）===== */
+:root {
+  --ui-bg: #f3f5f8;
+  --ui-card: #ffffff;
+  --ui-fg: #1a2333;
+  --ui-fg-muted: #64748b;
+  --ui-primary: #2563eb;
+  --ui-primary-fg: #ffffff;
+  --ui-primary-soft: rgba(37, 99, 235, 0.1);
+  --ui-border: #e1e6ee;
+}
+
+.dark {
+  --ui-bg: #0d1420;
+  --ui-card: #141d2c;
+  --ui-fg: #e6ecf5;
+  --ui-fg-muted: #8b9bb4;
+  --ui-primary: #5b8cf7;
+  --ui-primary-fg: #0a1220;
+  --ui-primary-soft: rgba(91, 140, 247, 0.14);
+  --ui-border: #243147;
+}
+
+@theme inline {
+  --color-bg: var(--ui-bg);
+  --color-card: var(--ui-card);
+  --color-fg: var(--ui-fg);
+  --color-muted: var(--ui-fg-muted);
+  --color-primary: var(--ui-primary);
+  --color-primary-fg: var(--ui-primary-fg);
+  --color-primary-soft: var(--ui-primary-soft);
+  --color-border: var(--ui-border);
+}
+
+@keyframes ui-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+/* 运营站容器（与布局既有宽度语义一致） */
+.ui-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1280px;
+  padding-inline: 16px;
+}

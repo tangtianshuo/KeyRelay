@@ -2,159 +2,101 @@
  * 作者: Void
  * 创建: 2026-12-18
  *
- * 描述: 供应商入驻注册页：账号密码 + 联系方式（手机 / 邮箱 / 微信至少一项）+ 公开简称（可选），
- * 注册即开通（无审核，资质与售卖能力在供应商工作台随时补——供应商端重新设计 §5.1）
+ * 描述: 供应商入驻注册页（Tailwind 体系）：账号密码 + 联系方式（手机 / 邮箱 / 微信至少一项）+
+ * 公开简称（可选），注册即开通（无审核，资质在供应商工作台随时补——供应商端重新设计 §5.1）
 -->
 <template>
-  <div class="portal-login">
-    <RouterLink class="portal-brand portal-login-brand" to="/workbench">
-      KeyRelay
-    </RouterLink>
+  <div class="ui-container flex min-h-screen items-center justify-center py-10">
+    <div class="w-full max-w-md">
+      <RouterLink class="mb-8 flex items-center justify-center gap-2" to="/workbench">
+        <span aria-hidden="true" class="grid size-8 place-items-center rounded-lg bg-primary text-base font-black text-primary-fg">K</span>
+        <span class="text-lg font-bold text-fg">KeyRelay</span>
+      </RouterLink>
 
-    <form class="portal-login-card" novalidate @submit.prevent="handleRegister">
-      <h1 class="portal-login-title">
-        供应商入驻注册
-      </h1>
-      <p class="portal-login-hint">
-        注册即开通：可立即登录工作台维护报价。资质资料注册后随时补充。
-      </p>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-account">账号</label>
-        <input
-          id="supplier-account"
-          v-model.trim="account"
-          class="portal-input"
-          type="text"
-          maxlength="32"
-          autocomplete="username"
-          placeholder="4-32 位字母、数字或下划线"
-        >
-        <p v-if="fieldError.account" class="portal-field-error">
-          {{ fieldError.account }}
+      <UiCard class="relative p-6">
+        <!-- 入驻卡边框光束：注册即开通的核心卖点强调 -->
+        <BorderBeam radius="12px" :duration="6" />
+        <h1 class="mb-1 text-lg font-semibold text-fg">
+          供应商入驻注册
+        </h1>
+        <p class="mb-5 text-xs text-muted">
+          注册即开通：可立即登录工作台维护报价，资质资料随时补充。
         </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-nickname">昵称（可选）</label>
-        <input
-          id="supplier-nickname"
-          v-model.trim="nickname"
-          class="portal-input"
-          type="text"
-          maxlength="64"
-          placeholder="未填写时系统自动生成"
-        >
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-short-name">公开简称（可选）</label>
-        <input
-          id="supplier-short-name"
-          v-model.trim="shortName"
-          class="portal-input"
-          type="text"
-          maxlength="64"
-          placeholder="大厅向买家展示的名称，默认分配编号如 S-017"
-        >
-        <p v-if="fieldError.shortName" class="portal-field-error">
-          {{ fieldError.shortName }}
+        <form class="flex flex-col gap-4" novalidate @submit.prevent="handleRegister">
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">账号</span>
+            <UiInput v-model="account" maxlength="32" autocomplete="username" placeholder="4-32 位字母、数字或下划线" />
+            <span v-if="fieldError.account" class="mt-1 block text-xs text-danger">{{ fieldError.account }}</span>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block">
+              <span class="mb-1.5 block text-[13px] font-medium text-muted">昵称（可选）</span>
+              <UiInput v-model="nickname" maxlength="64" placeholder="自动生成" />
+            </label>
+            <label class="block">
+              <span class="mb-1.5 block text-[13px] font-medium text-muted">公开简称（可选）</span>
+              <UiInput v-model="shortName" maxlength="64" placeholder="默认分配编号" />
+              <span v-if="fieldError.shortName" class="mt-1 block text-xs text-danger">{{ fieldError.shortName }}</span>
+            </label>
+          </div>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">密码</span>
+            <UiInput
+              v-model="password"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="8-64 位，须包含字母与数字"
+            />
+            <span v-if="fieldError.password" class="mt-1 block text-xs text-danger">{{ fieldError.password }}</span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-[13px] font-medium text-muted">确认密码</span>
+            <UiInput
+              v-model="confirmPassword"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="请再次输入密码"
+            />
+            <span v-if="fieldError.confirm" class="mt-1 block text-xs text-danger">{{ fieldError.confirm }}</span>
+          </label>
+          <div class="rounded-lg border border-dashed border-border p-3">
+            <p class="mb-2 text-[13px] font-medium text-muted">
+              联系方式（至少填写一项，仅平台可见）
+            </p>
+            <div class="grid grid-cols-3 gap-2">
+              <UiInput v-model="contactPhone" type="tel" maxlength="32" placeholder="手机号" />
+              <UiInput v-model="contactEmail" type="email" maxlength="128" placeholder="邮箱" />
+              <UiInput v-model="contactWx" maxlength="64" placeholder="微信" />
+            </div>
+            <span v-if="fieldError.contact" class="mt-1 block text-xs text-danger">{{ fieldError.contact }}</span>
+          </div>
+          <p v-if="submitError" class="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            {{ submitError }}
+          </p>
+          <UiButton
+            variant="primary"
+            size="lg"
+            type="submit"
+            class="w-full"
+            :loading="submitting"
+          >
+            {{ submitting ? '注册中…' : '注册并开通供应商' }}
+          </UiButton>
+        </form>
+        <p class="mt-5 text-center text-xs text-muted">
+          只想采购？
+          <RouterLink class="font-medium text-primary hover:underline" to="/register">
+            注册采购账号
+          </RouterLink>
+          <span class="mx-1">·</span>
+          <RouterLink class="font-medium text-primary hover:underline" to="/login">
+            直接登录
+          </RouterLink>
         </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-password">密码</label>
-        <input
-          id="supplier-password"
-          v-model="password"
-          class="portal-input"
-          type="password"
-          maxlength="64"
-          autocomplete="new-password"
-          placeholder="8-64 位，须包含字母与数字"
-        >
-        <p v-if="fieldError.password" class="portal-field-error">
-          {{ fieldError.password }}
-        </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-confirm">确认密码</label>
-        <input
-          id="supplier-confirm"
-          v-model="confirmPassword"
-          class="portal-input"
-          type="password"
-          maxlength="64"
-          autocomplete="new-password"
-          placeholder="请再次输入密码"
-        >
-        <p v-if="fieldError.confirm" class="portal-field-error">
-          {{ fieldError.confirm }}
-        </p>
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-phone">联系手机号</label>
-        <input
-          id="supplier-phone"
-          v-model.trim="contactPhone"
-          class="portal-input"
-          type="tel"
-          maxlength="32"
-          placeholder="联系方式至少填写一项（用于接收平台通知）"
-        >
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-email">联系邮箱</label>
-        <input
-          id="supplier-email"
-          v-model.trim="contactEmail"
-          class="portal-input"
-          type="email"
-          maxlength="128"
-          placeholder="选填"
-        >
-      </div>
-
-      <div class="portal-field">
-        <label class="portal-field-label" for="supplier-wx">联系微信</label>
-        <input
-          id="supplier-wx"
-          v-model.trim="contactWx"
-          class="portal-input"
-          type="text"
-          maxlength="64"
-          placeholder="选填"
-        >
-        <p v-if="fieldError.contact" class="portal-field-error">
-          {{ fieldError.contact }}
-        </p>
-      </div>
-
-      <p v-if="submitError" class="portal-alert portal-alert-danger">
-        {{ submitError }}
-      </p>
-
-      <button class="portal-button portal-button-block" type="submit" :disabled="submitting">
-        {{ submitting ? '注册中…' : '注册并开通供应商' }}
-      </button>
-      <p class="portal-login-hint">
-        只想采购？<RouterLink class="portal-inline-link" to="/register">
-          注册采购账号
-        </RouterLink>
-      </p>
-      <p class="portal-login-hint">
-        已有账号？<RouterLink class="portal-inline-link" to="/login">
-          直接登录
-        </RouterLink>
-      </p>
-    </form>
-
-    <p class="portal-login-footer">
-      © 2026 KeyRelay · 备案号占位
-    </p>
+      </UiCard>
+    </div>
   </div>
 </template>
 
@@ -163,6 +105,10 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { resolveErrorMessage } from '@/api/http'
+import { BorderBeam } from '@/components/effects'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiInput from '@/components/ui/UiInput.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ACCOUNT_PATTERN, PASSWORD_PATTERN } from '@/utils/validators'
 
@@ -179,18 +125,17 @@ const confirmPassword = ref('')
 const contactPhone = ref('')
 const contactEmail = ref('')
 const contactWx = ref('')
-const fieldError = reactive({ account: '', nickname: '', shortName: '', password: '', confirm: '', contact: '' })
+const fieldError = reactive({ account: '', shortName: '', password: '', confirm: '', contact: '' })
 const submitError = ref('')
 const submitting = ref(false)
 
 function validate(): boolean {
   fieldError.account = ACCOUNT_PATTERN.test(account.value) ? '' : '账号须为 4-32 位字母、数字或下划线'
-  fieldError.nickname = nickname.value.length <= 64 ? '' : '昵称不能超过 64 个字符'
   fieldError.shortName = shortName.value.length <= 64 ? '' : '简称不能超过 64 个字符'
   fieldError.password = PASSWORD_PATTERN.test(password.value) ? '' : '密码须为 8-64 位且同时包含字母与数字'
   fieldError.confirm = confirmPassword.value === password.value ? '' : '两次输入的密码不一致'
   fieldError.contact = (contactPhone.value || contactEmail.value || contactWx.value) ? '' : '联系方式至少填写一项（手机号 / 邮箱 / 微信）'
-  return !fieldError.account && !fieldError.nickname && !fieldError.shortName && !fieldError.password && !fieldError.confirm && !fieldError.contact
+  return !fieldError.account && !fieldError.shortName && !fieldError.password && !fieldError.confirm && !fieldError.contact
 }
 
 async function handleRegister() {

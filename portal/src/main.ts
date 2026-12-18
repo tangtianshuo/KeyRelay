@@ -9,6 +9,7 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
 import '@/styles/main.css'
+import '@/styles/ui.css'
 
 import App from './App.vue'
 import router from './router'

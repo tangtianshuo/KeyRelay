@@ -2,142 +2,100 @@
  * 作者: Void
  * 创建: 2026-12-17
  *
- * 描述: 门户首页：品牌 hero + 在售商品目录（关键字搜索 / 分类标签筛选 / 分页网格卡片，
- * 卡片展示名称 / 规格 / 价格 / 供应商与库存徽标，售罄置灰不可点）——门展数据经公开接口加载（商城核心设计 §3.1）
+ * 描述: 门户首页（Tailwind + 动效体系）：hero 大字区（BorderBeam 品牌卡 + NumberTicker）+
+ * 自营商品目录（spotlight 卡片网格，空库展示空态；报价大厅入口引导）
 -->
 <template>
-  <div class="portal-page">
-    <PortalHeader />
-
-    <main class="portal-main portal-container">
-      <section class="portal-hero">
-        <h1 class="portal-hero-title">
-          虚拟密钥安全交付平台
-        </h1>
-        <p class="portal-hero-subtitle">
-          浏览商品 · 下单支付 · 即时取码，全流程安全可控
-        </p>
-      </section>
-
-      <section class="portal-section">
-        <h2 class="portal-section-title">
-          商品目录
-        </h2>
-
-        <div class="portal-toolbar">
-          <form class="portal-toolbar-search" @submit.prevent="handleSearch">
-            <input
-              v-model.trim="keywordInput"
-              class="portal-input"
-              type="text"
-              maxlength="50"
-              placeholder="按名称 / 规格搜索"
-            >
-            <button class="portal-button portal-button-secondary" type="submit">
-              搜索
-            </button>
-          </form>
-        </div>
-
-        <div v-if="categories.length > 0" class="portal-chip-row">
-          <button
-            class="portal-chip"
-            :class="{ 'portal-chip-active': activeCategory === '' }"
-            type="button"
-            @click="switchCategory('')"
-          >
-            全部
-          </button>
-          <button
-            v-for="category in categories"
-            :key="category"
-            class="portal-chip"
-            :class="{ 'portal-chip-active': activeCategory === category }"
-            type="button"
-            @click="switchCategory(category)"
-          >
-            {{ category }}
-          </button>
-        </div>
-
-        <p v-if="error" class="portal-alert portal-alert-danger">
-          {{ error }}
-          <button class="portal-link-button" type="button" @click="loadProducts">
-            重试
-          </button>
-        </p>
-
-        <p v-if="loading" class="portal-muted">
-          加载中…
-        </p>
-
-        <div v-else-if="products.length === 0 && !error" class="portal-empty">
-          <p class="portal-empty-text">
-            暂无在售商品
-          </p>
-          <p class="portal-empty-hint">
-            商品审核上架后将在此陈列
-          </p>
-        </div>
-
-        <div v-else class="portal-product-grid">
-          <div
-            v-for="item in products"
-            :key="item.id"
-            class="portal-product-card"
-            :class="{ 'portal-product-card-soldout': !item.inStock }"
-            @click="goDetail(item)"
-          >
-            <div class="portal-product-card-top">
-              <span class="portal-badge portal-badge-info">{{ item.category }}</span>
-              <span :class="['portal-badge', item.inStock ? 'portal-badge-success' : 'portal-badge-muted']">
-                {{ item.inStock ? '有货' : '售罄' }}
-              </span>
-            </div>
-            <div class="portal-product-card-title">
-              {{ item.title }}
-            </div>
-            <div class="portal-product-card-spec">
-              {{ item.spec }}
-            </div>
-            <p v-if="item.summary" class="portal-product-card-summary">
-              {{ item.summary }}
+  <main class="ui-container min-h-screen py-8">
+    <!-- hero 区 -->
+    <FadeIn>
+      <UiCard class="relative overflow-hidden p-8">
+        <BorderBeam radius="16px" :duration="7" />
+        <div class="flex flex-wrap items-center justify-between gap-6">
+          <div>
+            <h1 class="m-0 text-2xl font-black text-fg md:text-3xl">
+              官 key 分发平台
+            </h1>
+            <p class="mt-2 mb-0 text-sm text-muted">
+              多供应商比价 · 大厅只比折扣 · 线下撮合交付真实 key
             </p>
-            <div class="portal-product-card-bottom">
-              <span class="portal-price">¥{{ formatCents(item.retailPrice) }}</span>
-              <span class="portal-product-card-supplier">{{ item.supplierName }}</span>
+          </div>
+          <div class="flex items-center gap-8">
+            <div class="text-center">
+              <div class="font-mono-ui text-3xl font-black text-primary">
+                <NumberTicker :value="Math.max(quoteTotal, products.length)" />
+              </div>
+              <div class="mt-1 text-xs text-muted">
+                在售报价 / 商品
+              </div>
             </div>
+            <RouterLink to="/hall">
+              <UiButton variant="primary" size="lg">
+                进入报价大厅
+              </UiButton>
+            </RouterLink>
           </div>
         </div>
+      </UiCard>
+    </FadeIn>
 
-        <div v-if="total > 0" class="portal-pagination">
-          <span class="portal-muted">共 {{ total }} 件 · 第 {{ pageNo }} / {{ totalPages }} 页</span>
+    <!-- 自营商品目录（平台自营特例） -->
+    <section class="mt-8">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="m-0 text-lg font-bold text-fg">
+          自营商品
+        </h2>
+        <div v-if="categories.length > 0" class="flex gap-1.5">
           <button
-            class="portal-button-sm portal-button-secondary"
+            v-for="cat in categories"
+            :key="cat"
             type="button"
-            :disabled="pageNo <= 1 || loading"
-            @click="turnPage(pageNo - 1)"
+            :class="[
+              'rounded-full px-3 py-1 text-[13px] transition',
+              activeCategory === cat ? 'bg-primary text-primary-fg' : 'border border-border text-muted hover:border-primary/50 hover:text-primary',
+            ]"
+            @click="activeCategory = cat"
           >
-            上一页
-          </button>
-          <button
-            class="portal-button-sm portal-button-secondary"
-            type="button"
-            :disabled="pageNo >= totalPages || loading"
-            @click="turnPage(pageNo + 1)"
-          >
-            下一页
+            {{ cat }}
           </button>
         </div>
-      </section>
-    </main>
+      </div>
 
-    <footer class="portal-footer">
-      <p class="portal-footer-text">
-        © 2026 KeyRelay · 备案号占位
+      <p v-if="loadError" class="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+        {{ loadError }}
       </p>
-    </footer>
-  </div>
+
+      <div v-if="visibleProducts.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <FadeIn v-for="(item, index) in visibleProducts" :key="item.id" :index="index" :stagger="0.05">
+          <UiCard hoverable spotlight class="flex h-full cursor-pointer flex-col gap-2 p-4" @click="goDetail(item)">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-fg">
+                {{ item.title }}
+              </div>
+              <UiBadge :variant="item.inStock ? 'success' : 'neutral'">
+                {{ item.inStock ? '有货' : '售罄' }}
+              </UiBadge>
+            </div>
+            <p v-if="item.summary" class="m-0 line-clamp-2 text-[13px] text-muted">
+              {{ item.summary }}
+            </p>
+            <div class="mt-auto flex items-center justify-between pt-2">
+              <span class="font-mono-ui text-lg font-black text-primary">¥{{ (item.retailPrice / 100).toFixed(2) }}</span>
+              <span class="text-xs text-muted">{{ item.supplierName }} · {{ item.spec }}</span>
+            </div>
+          </UiCard>
+        </FadeIn>
+      </div>
+      <UiCard v-else-if="!loading" class="p-10 text-center">
+        <p class="m-0 text-fg">
+          自营商品暂未上架
+        </p>
+        <p class="mt-1 text-[13px] text-muted">
+          前往报价大厅查看多供应商折扣报价
+        </p>
+      </UiCard>
+    </section>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -147,83 +105,41 @@ import { useRouter } from 'vue-router'
 import { resolveErrorMessage } from '@/api/http'
 import { getStoreProducts } from '@/api/store'
 import type { StoreProductVo } from '@/api/store'
-import PortalHeader from '@/components/PortalHeader.vue'
-import { formatCents } from '@/utils/money'
+import { BorderBeam, FadeIn, NumberTicker } from '@/components/effects'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCard from '@/components/ui/UiCard.vue'
 
 defineOptions({ name: 'Home' })
 
 const router = useRouter()
-const PAGE_SIZE = 12
 
 const products = ref<StoreProductVo[]>([])
-const total = ref(0)
-const pageNo = ref(1)
-const keywordInput = ref('')
-/** 已生效的搜索关键字（提交搜索时才应用，避免输入过程反复请求） */
-const activeKeyword = ref('')
+const quoteTotal = ref(0)
 const activeCategory = ref('')
-const categories = ref<string[]>([])
 const loading = ref(false)
-const error = ref('')
+const loadError = ref('')
 
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const categories = computed(() => [...new Set(products.value.map(item => item.category))])
+const visibleProducts = computed(() =>
+  activeCategory.value ? products.value.filter(item => item.category === activeCategory.value) : products.value)
 
-async function loadProducts() {
+function goDetail(item: StoreProductVo) {
+  router.push(`/product/${item.id}`)
+}
+
+onMounted(async () => {
   loading.value = true
-  error.value = ''
   try {
-    const page = await getStoreProducts({
-      pageNo: pageNo.value,
-      pageSize: PAGE_SIZE,
-      keyword: activeKeyword.value || undefined,
-      category: activeCategory.value || undefined,
-    })
+    const page = await getStoreProducts({ pageNo: 1, pageSize: 100 })
     products.value = page.list
-    total.value = page.total
-  } catch (err) {
-    error.value = resolveErrorMessage(err, '商品目录加载失败，请稍后重试')
+    // 大厅报价数（公开接口）：hero 数字滚动展示在售规模
+    const hall = await fetch('/api/store/quotes?pageNo=1&pageSize=1').then(r => r.json())
+    quoteTotal.value = hall.code === 0 ? hall.data.total : 0
+  } catch (error) {
+    loadError.value = resolveErrorMessage(error, '商品加载失败，请稍后重试')
   } finally {
     loading.value = false
   }
-}
-
-/** 分类标签数据源：取首页大页去重（M2 目录规模小一页可覆盖；分类字典化延后） */
-async function loadCategories() {
-  try {
-    const page = await getStoreProducts({ pageNo: 1, pageSize: 100 })
-    categories.value = [...new Set(page.list.map(item => item.category))]
-  } catch {
-    // 分类标签加载失败不阻塞目录浏览（无标签时仍可搜索 / 翻页）
-  }
-}
-
-function handleSearch() {
-  activeKeyword.value = keywordInput.value
-  pageNo.value = 1
-  void loadProducts()
-}
-
-function switchCategory(category: string) {
-  activeCategory.value = category
-  pageNo.value = 1
-  void loadProducts()
-}
-
-function turnPage(next: number) {
-  pageNo.value = next
-  void loadProducts()
-}
-
-function goDetail(item: StoreProductVo) {
-  // 售罄卡片置灰不可点
-  if (!item.inStock) {
-    return
-  }
-  void router.push(`/product/${item.id}`)
-}
-
-onMounted(() => {
-  void loadProducts()
-  void loadCategories()
 })
 </script>
