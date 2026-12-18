@@ -6,7 +6,9 @@ set -e
 
 APP_DIR=/opt/keyrelay
 
-TAR=$(ls keyrelay-release-*.tar.gz 2>/dev/null | head -1)
+# 取修改时间最新的包：部署目录可能残留历史包，按文件名字典序 head -1 会取到最旧的一个
+# （上海 UAT 实测踩坑：新旧包并存时旧包被重复部署，修复未生效）
+TAR=$(ls -t keyrelay-release-*.tar.gz 2>/dev/null | head -1)
 [ -n "$TAR" ] || { echo "未找到发布包 keyrelay-release-*.tar.gz"; exit 1; }
 [ -f "$APP_DIR/server.env" ] || { echo "缺少 $APP_DIR/server.env，请参照 server.env.example 初始化"; exit 1; }
 command -v pm2 >/dev/null 2>&1 || { echo "未安装 pm2（npm install -g pm2，初始化见部署指南）"; exit 1; }
